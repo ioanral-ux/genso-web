@@ -59,6 +59,48 @@
     document.head.appendChild(c4);
   }
 
+  // What's new (list lives in assets/js/updates.js)
+  function esc(t){ return String(t).replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+  function renderUpdates(list){
+    return list.map(function(u){
+      return '<div class="wn-entry"><div class="wn-meta"><span class="wn-tag">' + esc(u.tag||'') + '</span> ' + esc(u.date) + '</div>' +
+        '<div class="wn-title">' + esc(u.title) + '</div><ul>' + u.items.map(function(i){ return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>';
+    }).join('');
+  }
+  function initWhatsNew(bar){
+    var list = window.GENSO_UPDATES || [];
+    if (!list.length) return;
+    // Framed on a wide desktop: the side panel already shows the list
+    try { if (top !== self && top.matchMedia('(min-width:1100px)').matches) return; } catch (e) {}
+    var KEY = 'genso_updates_seen', seen = null;
+    try { seen = localStorage.getItem(KEY); } catch (e) {}
+    var st = document.createElement('style');
+    st.textContent =
+      '#getApp{flex-wrap:wrap}#getApp .wn-btn{flex:0 0 auto;position:relative}' +
+      '#getApp .wn-dot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:#ff5a5f;border:2px solid #fff}' +
+      '#wnModal{position:fixed;inset:0;z-index:6000;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px}' +
+      '#wnModal.show{display:flex}#wnModal .box{background:#fff;color:#0B3D66;border-radius:18px;max-width:360px;width:100%;max-height:80vh;overflow:auto;padding:20px;font:600 14px/1.45 "Baloo 2",sans-serif}' +
+      '#wnModal h3{margin:0 0 10px;font-size:18px}.wn-entry{border-top:1px solid #dbe5ee;padding:10px 0}.wn-entry:first-of-type{border-top:0}' +
+      '.wn-meta{font-size:12px;color:#5b7c99}.wn-tag{background:#0B3D66;color:#fff;border-radius:999px;padding:1px 8px;margin-right:4px}' +
+      '.wn-title{font-size:16px;margin:2px 0}#wnModal ul{margin:4px 0 0;padding-left:18px}#wnModal li{margin-bottom:3px;font-weight:600}' +
+      '#wnModal button.wn-close{margin-top:10px;width:100%;background:#0B3D66;color:#fff;border:0;border-radius:12px;padding:10px;font:700 14px "Baloo 2",sans-serif}' +
+      '@media (max-width:400px){#getApp{gap:6px;padding:0 6px}#getApp a,#getApp button{font-size:12px;padding:8px 9px}}' +
+      '#stage{padding-bottom:104px!important}';
+    document.head.appendChild(st);
+    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'wn-btn';
+    btn.innerHTML = '\u2728 What\u2019s new' + (seen !== list[0].id ? '<span class="wn-dot"></span>' : '');
+    bar.insertBefore(btn, bar.firstChild);
+    var ln = document.createElement('div'); ln.style.cssText = 'flex-basis:100%;height:0';
+    bar.insertBefore(ln, btn.nextSibling);
+    var m = document.createElement('div'); m.id = 'wnModal';
+    m.innerHTML = '<div class="box"><h3>What\u2019s new</h3>' + renderUpdates(list) + '<button class="wn-close" type="button">Close</button></div>';
+    document.body.appendChild(m);
+    btn.onclick = function(){ m.classList.add('show'); var d = btn.querySelector('.wn-dot'); if (d) d.remove(); try { localStorage.setItem(KEY, list[0].id); } catch (e) {} };
+    m.querySelector('.wn-close').onclick = function(){ m.classList.remove('show'); };
+    m.onclick = function(e){ if (e.target === m) m.classList.remove('show'); };
+  }
+  window.__gensoRenderUpdates = renderUpdates;
+
   // 6. "Get the app" bar on the menu page (hidden once installed to the home screen)
   try {
     var standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
@@ -82,6 +124,7 @@
         m.querySelector('button').onclick = function () { m.classList.remove('show'); };
         m.onclick = function (e) { if (e.target === m) m.classList.remove('show'); };
         document.body.appendChild(bar); document.body.appendChild(m);
+        initWhatsNew(bar);
       };
       if (document.body) init(); else document.addEventListener('DOMContentLoaded', init);
     }
