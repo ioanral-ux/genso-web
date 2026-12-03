@@ -534,6 +534,8 @@ updateBestDisplay();
 
 // --- completion bonus: awarded once per run for discovering all 10 molecules ---
 const TOTAL_MOLECULES = Object.entries(SPECIES).filter(([id,s]) => s.kind === 'molecule' && (id !== 'CH2O' || FEATURE_FLAGS.formaldehyde)).length;
+const BONUS_PER_MOLECULE = 25;
+const COMPLETION_BONUS = BONUS_PER_MOLECULE * TOTAL_MOLECULES;
 let completionBonusAwarded = false;
 
 let selectedSpecies = 'H';
@@ -555,7 +557,7 @@ function spawnBlob(speciesId, x, y, vx = 0, vy = 0, spawnedAt = Date.now(), ente
     markSidebarDiscovered(speciesId);
     if (!completionBonusAwarded && discoveredSpecies.size === TOTAL_MOLECULES) {
       completionBonusAwarded = true;
-      addScore(200, x, y, 'ALL MOLECULES!', 'huge', 0.6);
+      addScore(COMPLETION_BONUS, x, y, 'ALL MOLECULES!', 'huge', 0.6);
       markSidebarBonus();
       burst(x, y, '#FFD24D');
     }
@@ -811,7 +813,7 @@ function buildSidebarContent() {
     <div class="sidebar-group">BONUS</div>
     <div class="interaction-row" id="sb-bonus-all">
        <span class="formula">Discover every molecule</span>
-       <span class="pts">+200</span>
+       <span class="pts">+${COMPLETION_BONUS}</span>
      </div>
   `;
 }
