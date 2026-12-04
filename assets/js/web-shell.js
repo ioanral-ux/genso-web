@@ -125,6 +125,15 @@
         m.onclick = function (e) { if (e.target === m) m.classList.remove('show'); };
         document.body.appendChild(bar); document.body.appendChild(m);
         initWhatsNew(bar);
+        var framedWide = false;
+        try { framedWide = (top !== self && top.matchMedia('(min-width:700px) and (min-height:560px)').matches); } catch (e) {}
+        if (!framedWide) {
+          var ln2 = document.createElement('div'); ln2.style.cssText = 'flex-basis:100%;height:0';
+          var lg = document.createElement('img'); lg.src = 'opyian-logo.png'; lg.alt = 'OPYian'; lg.draggable = false;
+          lg.style.cssText = 'flex-basis:100%;height:24px;width:auto;max-width:none;object-fit:contain;opacity:.7;margin-top:2px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))';
+          bar.appendChild(ln2); bar.appendChild(lg);
+          var st2 = document.createElement('style'); st2.textContent = '#stage{padding-bottom:128px!important}'; document.head.appendChild(st2);
+        }
       };
       if (document.body) init(); else document.addEventListener('DOMContentLoaded', init);
     }
