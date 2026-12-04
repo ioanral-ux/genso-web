@@ -809,7 +809,8 @@ function tryLockCluster(clusterIds){
     //     valence slots, which stay visible (hollow dots) so the grey
     //     reads as "dead end, but atoms can still attach" rather than
     //     "fully locked" — same warning color, different completeness.
-    if (saturated || !clusterCanStillResolve(symbols)){
+    const squeezed = openBondsFor(symbols, bondPairs).some(b => b < 0);
+    if (saturated || squeezed || !clusterCanStillResolve(symbols)){
       for (const id of idList){
         const entry = atomRegistry.get(id);
         if (entry) entry.deadEnd = true;
