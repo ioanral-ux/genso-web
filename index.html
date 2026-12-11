@@ -326,8 +326,8 @@
 
   @media (max-width:640px){
     .half{ width:100%; }
-    .half.kawaii{ clip-path: polygon(0 50%, 100% 50%, 100% 100%, 0% 100%); }
-    .half.lab{ clip-path: polygon(0 0, 100% 0, 100% 52%, 0 52%); }
+    .half.kawaii{ clip-path: polygon(0 var(--split,50%), 100% var(--split,50%), 100% 100%, 0% 100%); }
+    .half.lab{ clip-path: polygon(0 0, 100% 0, 100% calc(var(--split,50%) + 2px), 0 calc(var(--split,50%) + 2px)); }
     :root{ --safe-top: max(24px, env(safe-area-inset-top, 24px)); }
     #stage{ overflow-y:auto; align-items:flex-start; padding-top:calc(33px + var(--safe-top)); }
 
@@ -343,6 +343,10 @@
     }
     .half.kawaii{ background: rgba(20,60,40,0.12); }
   }
+
+  /* phones: stack sits a little lower, and the lab/kawaii colour split follows the gap between those two cards */
+  @media (max-width:640px) and (max-height:860px){ #stage{ padding-top:calc(46px + var(--safe-top)); } }
+
 </style>
 </head>
 <body>
@@ -434,6 +438,22 @@
         document.getElementById('advLives').textContent = '\u00D7' + Math.floor(v + 1e-6);
       }
     } catch (e) {} })();
+    </script>
+    <script>
+    (function(){
+      var st = document.getElementById('stage'), lab = document.querySelector('.mode-card.lab'), kw = document.querySelector('.mode-card.kawaii');
+      function place(){
+        try {
+          if (!matchMedia('(max-width:640px)').matches) { st.style.removeProperty('--split'); return; }
+          var s = st.getBoundingClientRect(), a = lab.getBoundingClientRect(), b = kw.getBoundingClientRect();
+          st.style.setProperty('--split', Math.round((a.bottom + b.top) / 2 - s.top + st.scrollTop) + 'px');
+        } catch (e) {}
+      }
+      place(); addEventListener('resize', place); addEventListener('load', place);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+      if (window.ResizeObserver) { var ro = new ResizeObserver(place); ro.observe(lab); ro.observe(kw); }
+      st.addEventListener('scroll', place, { passive: true });
+    })();
     </script>
 
     <div class="footnote">hover a card for details, or just tap to jump in</div>
