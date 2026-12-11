@@ -100,7 +100,15 @@ function livesState() {
 const livesGet = () => livesState().v;
 function livesAdd(d) { const s = livesState(); s.v = Math.max(0, Math.min(LIVES_MAX, s.v + d)); lsSet('genso_adv_lives', JSON.stringify(s)); return s.v; }
 const livesFree = id => LIVES_OFF || id <= FREE_STAGES;
-const livesCanPlay = id => livesFree(id) || livesGet() > 0.001;
+const livesCanPlay = id => livesFree(id) || livesGet() >= 1 - 0.001;   // starting a stage needs one whole life (a failed stage costs one)
+function ungateIfReady(id) {   // the countdown reached a whole life while a card was open: unlock its button
+  if (!livesCanPlay(id)) return;
+  document.querySelectorAll('button[data-gate]').forEach(b => {
+    b.disabled = false; b.style.opacity = ''; b.textContent = b.dataset.gate;
+    const p = b.previousElementSibling; if (p && p.tagName === 'P' && /Out of lives/.test(p.textContent)) p.remove();
+    b.removeAttribute('data-gate');
+  });
+}
 function livesNextText() { const v = livesGet(); if (v >= LIVES_MAX - 0.001) return ''; const ms = (Math.floor(v + 1e-6) + 1 - v) * LIVES_REGEN_MS; const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function heartsHtml(v = livesGet()) {
   const P = 'M12 21.5l-1.4-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.7L12 21.5z';
@@ -171,17 +179,19 @@ function openSheet(s) {
     <div class="stars"><b>${'★'.repeat(n)}</b>${'★'.repeat(3 - n)}</div><div class="chips">${chips}</div>
     <ul>${r.join('')}${s.ladder.map(l => `<li class="s">${l}</li>`).join('')}</ul>
     ${livesFree(s.id) ? '' : `<p style="margin:6px 0;font-size:13px">Costs a life if you fail ${heartsHtml()}</p>`}
-    ${livesCanPlay(s.id) ? '<button class="btn" id="playBtn">Play</button>' : `<p style="margin:8px 0;font-weight:700">Out of lives! Next life in <span class="lifeTimer">${livesNextText()}</span></p><button class="btn" id="playBtn" disabled style="opacity:.45">Refill (coming soon)</button>`}<button class="btn alt" id="closeBtn">Close</button>`;
-  document.getElementById('ov').classList.add('show');
+    ${livesCanPlay(s.id) ? '<button class="btn" id="playBtn">Play</button>' : `<p style="margin:8px 0;font-weight:700">Out of lives! Next life in <span class="lifeTimer">${livesNextText()}</span></p><button class="btn" id="playBtn" disabled data-gate="Play" style="opacity:.45">Refill (coming soon)</button>`}<button class="btn alt" id="closeBtn">Close</button>`;
+  sheetId = s.id; document.getElementById('ov').classList.add('show');
   document.getElementById('playBtn').onclick = () => { if (livesCanPlay(s.id)) goPlay(s.id); };
   document.getElementById('closeBtn').onclick = () => document.getElementById('ov').classList.remove('show');
 }
 document.getElementById('ov').addEventListener('click', e => { if (e.target.id === 'ov') e.target.classList.remove('show'); });
+var sheetId = 0;
 function paintLives() {
   const el = document.getElementById('lives'); if (!el) return;
   const t = livesNextText();
   el.innerHTML = heartsHtml() + (t ? ` <small style="font:700 11px Quicksand,sans-serif;color:#8a766a">${t}</small>` : '');
   document.querySelectorAll('.lifeTimer').forEach(e => e.textContent = t);
+  ungateIfReady(sheetId);
 }
 paintLives(); setInterval(paintLives, 1000);
 if (LIVES_OFF) document.getElementById('lives').style.display = 'none';
