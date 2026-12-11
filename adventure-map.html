@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Genso Adventure — Map</title>
+<link href="assets/fonts/fonts.css" rel="stylesheet">
+<style>
+  :root{ --ink:#4A3B33; --dim:#8C7B70; --accent:#FF9E7A; --panel:rgba(255,255,255,.9); --shadow:0 6px 18px rgba(30,20,10,.3); }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; overflow:hidden; background:#2b6fa3; font-family:'Quicksand',sans-serif; color:var(--ink); -webkit-user-select:none; user-select:none; }
+  #scroller{ position:fixed; inset:0; overflow:auto; scrollbar-width:none; }
+  #scroller::-webkit-scrollbar{ display:none; }
+  #map{ position:relative; background-position:center; background-size:100% 100%; background-repeat:no-repeat; aspect-ratio:1536/1024; }
+  .veil{ position:absolute; top:0; bottom:0; left:70%; right:0; background:linear-gradient(90deg, rgba(15,40,70,0) 0%, rgba(15,40,70,.38) 14%, rgba(15,40,70,.38) 100%); pointer-events:none; }
+  .veil.wide{ left:43%; }
+  #soon2{ left:58%; top:50%; transform:translate(-50%,-50%) rotate(4deg); }
+  .soon{ position:absolute; left:86%; top:42%; transform:translate(-50%,-50%) rotate(-5deg); background:rgba(255,255,255,.92); border-radius:16px; padding:8px 18px;
+    font:800 clamp(14px,2.2vw,26px) 'Baloo 2',sans-serif; color:var(--ink); box-shadow:var(--shadow); text-align:center; line-height:1.15; pointer-events:none; }
+  .soon small{ display:block; font:700 .55em 'Quicksand',sans-serif; color:var(--dim); }
+  .node{ position:absolute; transform:translate(-50%,-50%); width:clamp(34px,4.6vw,56px); height:clamp(34px,4.6vw,56px); border-radius:50%; border:3px solid #fff;
+    background:#ffb35c; color:#fff; font:800 clamp(14px,1.9vw,22px) 'Baloo 2',sans-serif; display:flex; align-items:center; justify-content:center; cursor:pointer;
+    box-shadow:0 4px 0 rgba(0,0,0,.28), 0 6px 14px rgba(0,0,0,.35); padding:0; }
+  .node.done{ background:#6ccf7a; }
+  .node.locked{ background:#8f9aa3; cursor:default; opacity:.9; font-size:clamp(12px,1.6vw,18px); }
+  .node.boss{ width:clamp(46px,6.4vw,76px); height:clamp(46px,6.4vw,76px); background:#d6452f; font-size:clamp(20px,3vw,34px); }
+  .node.boss.done{ background:#6ccf7a; }
+  .node.done.arc2, .node.boss.done.arc2{ background:#3f9bf0; }
+  .node.done.arc3, .node.boss.done.arc3{ background:#e9eff3; color:#5b6b78; text-shadow:none; }
+  .node.current{ animation:bob 1.1s ease-in-out infinite; }
+  .node.current:before{ content:''; position:absolute; inset:-10px; border-radius:50%; border:3px solid rgba(255,255,255,.85); animation:ring 1.4s ease-out infinite; }
+  @keyframes bob{ 50%{ transform:translate(-50%,-58%); } }
+  @keyframes ring{ from{ transform:scale(.8); opacity:1; } to{ transform:scale(1.35); opacity:0; } }
+  .node.hasstars{ flex-direction:column; gap:0; padding-top:2px; }
+  .node .num{ line-height:1; }
+  .nst{ display:flex; align-items:flex-start; justify-content:center; margin-top:1px; pointer-events:none; line-height:1; }
+  .nst i{ font-style:normal; font-size:clamp(10px,1.15vw,13px); width:.9em; text-align:center; color:#ffd23f; -webkit-text-stroke:.6px rgba(120,70,0,.9); text-shadow:0 1px 0 rgba(90,50,0,.55); }
+  .nst i.off{ color:rgba(255,255,255,.55); -webkit-text-stroke:.6px rgba(60,60,60,.45); text-shadow:none; }
+  .nst i:nth-child(1){ transform:rotate(-24deg) translateY(-1px); }
+  .nst i:nth-child(2){ transform:translateY(1.5px); }
+  .nst i:nth-child(3){ transform:rotate(24deg) translateY(-1px); }
+  .node.done.arc3 .nst i.off{ color:rgba(90,107,120,.45); }
+  .hud{ position:fixed; top:max(10px, env(safe-area-inset-top)); left:10px; right:10px; display:flex; gap:8px; align-items:center; z-index:5; pointer-events:none; }
+  .pill{ pointer-events:auto; font:700 12px 'Quicksand',sans-serif; background:var(--panel); border:none; border-radius:18px; padding:8px 14px; color:var(--ink); box-shadow:var(--shadow); cursor:pointer; }
+  .hud .grow{ flex:1; }
+  .total{ background:var(--panel); border-radius:18px; padding:6px 14px; box-shadow:var(--shadow); font:800 15px 'Baloo 2',sans-serif; }
+  .ov{ position:fixed; inset:0; z-index:20; display:none; align-items:flex-end; justify-content:center; background:rgba(20,14,10,.5); padding:14px; }
+  .ov.show{ display:flex; }
+  @media (min-height:640px){ .ov{ align-items:center; } }
+  .sheet{ width:100%; max-width:380px; background:#fff; border-radius:24px; padding:18px 20px 16px; text-align:center; box-shadow:0 14px 40px rgba(0,0,0,.4); animation:pop .22s ease both; }
+  @keyframes pop{ from{ transform:translateY(14px); opacity:0; } to{ transform:none; opacity:1; } }
+  .sheet .kicker{ font:700 11px 'Quicksand',sans-serif; letter-spacing:1.2px; color:var(--dim); }
+  .sheet h2{ font:800 24px 'Baloo 2',sans-serif; margin:2px 0 6px; color:var(--accent); line-height:1.1; }
+  .sheet .stars{ font-size:26px; letter-spacing:4px; color:#d9d2cb; } .sheet .stars b{ color:#ffb800; font-weight:400; }
+  .sheet .chips{ display:flex; justify-content:center; gap:10px; margin:6px 0; flex-wrap:wrap; }
+  .chip{ display:flex; align-items:center; gap:5px; font:700 13px 'Baloo 2',sans-serif; }
+  .chip .dot{ min-width:30px; height:30px; padding:0 7px; box-sizing:border-box; border-radius:15px; border:2px solid; display:flex; align-items:center; justify-content:center; font-size:12px; line-height:1; white-space:nowrap; }
+  .chip .dot sub{ font-size:8px; line-height:1; vertical-align:baseline; position:relative; top:2px; }
+  .sheet ul{ list-style:none; padding:0; margin:8px 0 0; text-align:left; font:600 12.5px/1.45 'Quicksand',sans-serif; }
+  .sheet li{ padding:2px 0 2px 20px; position:relative; } .sheet li:before{ content:'•'; position:absolute; left:6px; color:var(--accent); }
+  .sheet li.s:before{ content:'★'; color:#f5b800; left:0; }
+  .btn{ font:800 15px 'Baloo 2',sans-serif; background:var(--accent); color:#fff; border:none; border-radius:999px; padding:10px 30px; cursor:pointer; box-shadow:0 4px 0 #e07a55; margin:12px 4px 0; }
+  .btn.alt{ background:#e9e1db; color:var(--ink); box-shadow:0 4px 0 #cfc4bb; }
+</style>
+</head>
+<body>
+<div class="hud">
+  <button class="pill" id="homeBtn">← Menu</button>
+  <div class="grow"></div>
+  <div class="total" id="lives" style="padding:6px 10px"></div>
+  <div class="total" id="total">★ 0 / 60</div>
+  <button class="pill" id="muteBtn">🔊</button>
+</div>
+<div id="scroller"><div id="map">
+  <div class="veil"></div>
+  <div class="soon" id="soon3">Arc 3 · The Peak<small>coming soon</small></div>
+  <div class="soon" id="soon2" style="display:none">Arc 2 · The Coast<small>coming soon</small></div>
+</div></div>
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+<script>
+const EMBED = (window.parent !== window) && !!window.parent.__GENSO_EMBED;   // single-file build: pages live in an iframe
+const ASSET = n => (EMBED && window.parent.ASSETS[n]) || 'assets/adventure/' + n;
+const goPlay = id => EMBED ? window.parent.go('play', id) : (location.href = 'adventure-play.html?stage=' + id);
+const MEM = EMBED ? window.parent.__mem : {};
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return MEM[k] === undefined ? null : MEM[k]; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { MEM[k] = v; } };
+
+/* ---------- lives: 3 max, a failed stage costs 1, a restart costs 1/2, one life comes back every 20 min ---------- */
+const LIVES_MAX = 3, LIVES_REGEN_MS = 20 * 60 * 1000, FREE_STAGES = 3;
+const LIVES_OFF = (() => { try { return new URLSearchParams((EMBED ? window.parent : window).location.search).get('lives') === 'off'; } catch (e) { return false; } })();
+function livesState() {
+  let o = null; try { o = JSON.parse(lsGet('genso_adv_lives')); } catch (e) {}
+  const now = Date.now();
+  if (!o || typeof o.v !== 'number' || typeof o.t !== 'number') o = { v: LIVES_MAX, t: now };
+  return { v: Math.max(0, Math.min(LIVES_MAX, o.v + Math.max(0, now - o.t) / LIVES_REGEN_MS)), t: now };
+}
+const livesGet = () => livesState().v;
+function livesAdd(d) { const s = livesState(); s.v = Math.max(0, Math.min(LIVES_MAX, s.v + d)); lsSet('genso_adv_lives', JSON.stringify(s)); return s.v; }
+const livesFree = id => LIVES_OFF || id <= FREE_STAGES;
+const livesCanPlay = id => livesFree(id) || livesGet() > 0.001;
+function livesNextText() { const v = livesGet(); if (v >= LIVES_MAX - 0.001) return ''; const ms = (Math.floor(v + 1e-6) + 1 - v) * LIVES_REGEN_MS; const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function heartsHtml(v = livesGet()) {
+  const P = 'M12 21.5l-1.4-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.7L12 21.5z';
+  return '<span class="hearts">' + [0, 1, 2].map(i => { const f = Math.max(0, Math.min(1, v - i)); return `<svg width="18" height="17" viewBox="0 0 24 24"><path d="${P}" fill="#d9cfc9"/>${f > 0 ? `<svg x="0" y="0" width="${(f * 24).toFixed(1)}" height="24" viewBox="0 0 ${(f * 24).toFixed(1)} 24"><path d="${P}" fill="#ff5d73"/></svg>` : ''}</svg>`; }).join('') + '</span>';
+}
+const HEART_CSS = `.hearts{ display:inline-flex; gap:2px; vertical-align:middle; }`;
+document.head.insertAdjacentHTML('beforeend', '<style>' + HEART_CSS + '</style>');
+document.getElementById('map').style.backgroundImage = `url(${ASSET('map.jpg')})`;
+const STAGES = [{"id": 1, "name": "First Merge", "boss": false, "targets": {"H2O": 2}, "queue": ["O", "O", "H", "H", "H", "H", "O", "H"], "moves": 8, "timeS": null, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "auto"}, "ladder": ["Clear the stage"], "tip": "Tap or drag along the top, then let go to drop. H + H makes H₂, and H₂ + O makes water.", "showElapsed": false, "attract": 34}, {"id": 2, "name": "Watch Your Moves", "boss": false, "targets": {"CH4": 1}, "queue": ["H", "H", "C", "H", "H", "C"], "moves": 6, "timeS": null, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "both", "m": [6, 6, 5], "t": [99, 30, 20]}, "ladder": ["Clear it in 6 drops", "Under 30s", "5 drops and under 20s"], "tip": "C + H → CH → CH₂ → CH₃ → CH₄. Two H touching make H₂ — keep them apart!", "showElapsed": false, "attract": 24}, {"id": 3, "name": "Beat the Clock", "boss": false, "targets": {"H2O": 2}, "queue": ["O", "O", "H", "H", "H", "H", "H"], "moves": 7, "timeS": 30, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "time", "v": [30, 20, 14]}, "ladder": ["Clear it in 30s", "Under 20s", "Under 14s"], "tip": "The clock starts at your first drop.", "showElapsed": false, "attract": 18}, {"id": 4, "name": "Tight Squeeze", "boss": false, "targets": {"CO2": 1}, "queue": ["O", "C", "O", "O"], "moves": 4, "timeS": null, "fillLinePct": 60, "ban": ["CO2+H2O"], "stars": {"type": "line", "loose": 4}, "ladder": ["Clear it", "Never touch the line zone", "Never more than 4 pieces loose at once"], "tip": "O + O makes O₂, and O₂ + C makes CO₂.", "showElapsed": false, "attract": 12}, {"id": 5, "name": "Two Birds", "boss": false, "targets": {"H2O": 1, "CH4": 1}, "queue": ["H", "H", "H", "H", "C", "H", "O", "H", "C"], "moves": 9, "timeS": null, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "timeHidden", "v": [999, 35, 20]}, "ladder": ["Clear it", "Under 35s", "Under 20s"], "tip": "Water and methane together — decide who needs which atoms.", "showElapsed": true, "attract": 8}, {"id": 6, "name": "Split Focus", "boss": false, "targets": {"H2O": 1, "CH4": 1}, "queue": ["H", "C", "H", "H", "H", "H", "O", "H"], "moves": 8, "timeS": null, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "time", "v": [999, 75, 45]}, "ladder": ["Clear it", "Under 75s", "Under 45s"], "tip": null, "showElapsed": true, "attract": 0}, {"id": 7, "name": "Split Focus, Faster", "boss": false, "targets": {"H2O": 1, "CO2": 1, "CH4": 1}, "queue": ["O", "C", "H", "H", "H", "C", "O", "O", "H", "H", "H"], "moves": 11, "timeS": 60, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "time", "v": [60, 45, 32]}, "ladder": ["Clear it in 60s", "Under 45s", "Under 32s"], "tip": null, "showElapsed": false, "attract": 0}, {"id": 8, "name": "Split Focus, Tight", "boss": false, "targets": {"H2O": 2, "CO2": 1}, "queue": ["O", "O", "H", "O", "H", "O", "C", "H", "H"], "moves": 9, "timeS": null, "fillLinePct": 65, "ban": ["CO2+H2O"], "stars": {"type": "line", "loose": 7}, "ladder": ["Clear it", "Never touch the line zone", "Never more than 7 pieces loose at once"], "tip": null, "showElapsed": false, "attract": 0}, {"id": 9, "name": "One Last Thing", "boss": false, "targets": {"CO2": 2, "H2O": 1}, "queue": ["O", "H", "O", "O", "H", "C", "C", "O", "O"], "moves": 9, "timeS": null, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "timeHidden", "v": [999, 60, 35]}, "ladder": ["Clear it", "Under 60s", "Under 35s"], "tip": "A precise one: no spare atoms to waste.", "showElapsed": true, "attract": 0}, {"id": 10, "name": "The Bridge Warden", "boss": true, "targets": {"H2O": 1, "CO2": 1, "CH4": 1}, "queue": ["H", "H", "H", "H", "H", "H", "C", "O", "C", "H"], "moves": null, "timeS": 110, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "time", "v": [110, 90, 70]}, "ladder": ["Defeat all 3 waves in 110s", "Under 90s", "Under 70s"], "tip": "Boss! Three waves, a fresh jar each time, and one clock for all of them. (Placeholder name.)", "showElapsed": false, "attract": 0, "waves": [{"targets": {"H2O": 2, "CO2": 1}, "queue": ["O", "H", "C", "O", "O", "O", "H", "H", "H"], "moves": 9}, {"targets": {"CH4": 1, "CO2": 1, "H2O": 1}, "queue": ["H", "H", "H", "C", "O", "O", "O", "H", "H", "C", "H"], "moves": 11}, {"targets": {"H2O": 1, "CH4": 1}, "queue": ["H", "H", "O", "H", "H", "C", "H", "H"], "moves": 8}]}, {"id": 11, "name": "Coming soon", "boss": false, "targets": {}, "queue": [], "ladder": [], "stars": {"type": "auto"}, "soon": true}, {"id": 12, "name": "Coming soon", "boss": false, "targets": {}, "queue": [], "ladder": [], "stars": {"type": "auto"}, "soon": true}, {"id": 13, "name": "Coming soon", "boss": false, "targets": {}, "queue": [], "ladder": [], "stars": {"type": "auto"}, "soon": true}, {"id": 14, "name": "Coming soon", "boss": false, "targets": {}, "queue": [], "ladder": [], "stars": {"type": "auto"}, "soon": true}, {"id": 15, "name": "Coming soon", "boss": false, "targets": {}, "queue": [], "ladder": [], "stars": {"type": "auto"}, "soon": true}, {"id": 16, "name": "Coming soon", "boss": false, "targets": {}, "queue": [], "ladder": [], "stars": {"type": "auto"}, "soon": true}, {"id": 17, "name": "Coming soon", "boss": false, "targets": {}, "queue": [], "ladder": [], "stars": {"type": "auto"}, "soon": true}, {"id": 18, "name": "Coming soon", "boss": false, "targets": {}, "queue": [], "ladder": [], "stars": {"type": "auto"}, "soon": true}, {"id": 19, "name": "Coming soon", "boss": false, "targets": {}, "queue": [], "ladder": [], "stars": {"type": "auto"}, "soon": true}, {"id": 20, "name": "Coming soon", "boss": true, "targets": {}, "queue": [], "ladder": [], "stars": {"type": "auto"}, "soon": true}];
+const SOON_FROM = 11;   // stages with id >= this are shown locked as "coming soon" (their data is not shipped)
+const NODES = [[10.38, 79.83], [15.3, 71.18], [16.74, 60.42], [10.81, 53.42], [11.97, 44.61], [17.67, 37.12], [18.44, 26.25], [24.62, 19.99], [31.2, 14.29], [38.41, 12.7], [46.88, 14.16], [49.35, 21.0], [50.13, 26.86], [51.76, 34.18], [52.86, 41.02], [52.54, 47.85], [53.26, 54.2], [53.91, 61.04], [54.82, 69.82], [62.5, 80.57]];           // [x%, y%] per stage, Arc 1 only
+const PROGRESS_KEY = 'genso_adv_progress_v1';
+const params = new URLSearchParams(window.__QS !== undefined ? window.__QS : location.search);
+const UNLOCK_ALL = params.get('unlock') === 'all';
+function load() { try { return JSON.parse(lsGet(PROGRESS_KEY) || '{}').stars || {}; } catch (e) { return {}; } }
+let stars = load();
+function unlocked(id) { if (id >= SOON_FROM) return false; return UNLOCK_ALL || id === 1 || (stars[id - 1] || 0) > 0; }
+function fmt(id) { return id.replace(/(\d+)/g, '<sub>$1</sub>'); }
+const SP = { H:['#F3FAFF','#A9D4F0'], O:['#FFC2AC','#E8703F'], C:['#F0DDA8','#C9A662'], Na:['#E4CBFF','#9C5FE0'],
+  H2:['#DFF3FF','#6FC3F0'], H2O:['#5FE0EE','#12A0B8'], H2CO3:['#BFE9C9','#3E9E5A'], CO2:['#D6C8AC','#A2895C'], CH4:['#FFD24D','#D19000'], NaOH:['#E8D9FF','#8A4FD1'] };
+
+const map = document.getElementById('map'), scroller = document.getElementById('scroller');
+function fit() {   // "cover" the screen with the 3:2 map; scroll the overflow
+  const vw = innerWidth, vh = innerHeight, k = Math.max(vw / 1536, vh / 1024);
+  map.style.width = 1536 * k + 'px'; map.style.height = 1024 * k + 'px';
+}
+function render() {
+  map.querySelectorAll('.node').forEach(n => n.remove());
+  let current = null;
+  STAGES.forEach((s, i) => {
+    const [x, y] = NODES[i], ok = unlocked(s.id), n = stars[s.id] || 0;
+    const b = document.createElement('button');
+    b.className = 'node' + (s.boss ? ' boss' : '') + (n ? ' done' : '') + (ok ? '' : ' locked') + (s.id > 20 ? ' arc3' : s.id > 10 ? ' arc2' : ' arc1');
+    b.style.left = x + '%'; b.style.top = y + '%';
+    b.innerHTML = `<span class="num">${ok ? (s.boss ? '⚗️' : s.id) : '🔒'}</span>` + (n ? `<span class="nst">${[1, 2, 3].map(q => `<i class="${q <= n ? 'on' : 'off'}">★</i>`).join('')}</span>` : '');
+    if (n) b.classList.add('hasstars');
+    if (ok && !n && !current) { current = b; b.classList.add('current'); }
+    b.onclick = () => ok && openSheet(s);
+    map.appendChild(b);
+  });
+  const total = Object.values(stars).reduce((a, v) => a + v, 0);
+  document.getElementById('total').textContent = `★ ${total} / ${STAGES.filter(s => s.id < SOON_FROM).length * 3}`;
+  return current;
+}
+function openSheet(s) {
+  const n = stars[s.id] || 0;
+  const chips = Object.entries(s.targets).map(([id, c]) => `<span class="chip"><span class="dot" style="background:${SP[id][0]};border-color:${SP[id][1]};color:${SP[id][1]}">${fmt(id)}</span>× ${c}</span>`).join('');
+  const r = [];
+  if (s.waves) r.push(`<li>${s.waves.length} waves</li>`); if (s.moves) r.push(`<li>${s.moves} drops</li>`); if (s.timeS) r.push(`<li>${s.timeS} seconds</li>`); if (s.fillLinePct) r.push(`<li>Stay below the fill line</li>`);
+  document.getElementById('sheet').innerHTML = `<div class="kicker">${s.boss ? 'BOSS' : 'STAGE'} ${s.id}</div><h2>${s.name}</h2>
+    <div class="stars"><b>${'★'.repeat(n)}</b>${'★'.repeat(3 - n)}</div><div class="chips">${chips}</div>
+    <ul>${r.join('')}${s.ladder.map(l => `<li class="s">${l}</li>`).join('')}</ul>
+    ${livesFree(s.id) ? '' : `<p style="margin:6px 0;font-size:13px">Costs a life if you fail ${heartsHtml()}</p>`}
+    ${livesCanPlay(s.id) ? '<button class="btn" id="playBtn">Play</button>' : `<p style="margin:8px 0;font-weight:700">Out of lives! Next life in <span class="lifeTimer">${livesNextText()}</span></p><button class="btn" id="playBtn" disabled style="opacity:.45">Refill (coming soon)</button>`}<button class="btn alt" id="closeBtn">Close</button>`;
+  document.getElementById('ov').classList.add('show');
+  document.getElementById('playBtn').onclick = () => { if (livesCanPlay(s.id)) goPlay(s.id); };
+  document.getElementById('closeBtn').onclick = () => document.getElementById('ov').classList.remove('show');
+}
+document.getElementById('ov').addEventListener('click', e => { if (e.target.id === 'ov') e.target.classList.remove('show'); });
+function paintLives() {
+  const el = document.getElementById('lives'); if (!el) return;
+  const t = livesNextText();
+  el.innerHTML = heartsHtml() + (t ? ` <small style="font:700 11px Quicksand,sans-serif;color:#8a766a">${t}</small>` : '');
+  document.querySelectorAll('.lifeTimer').forEach(e => e.textContent = t);
+}
+paintLives(); setInterval(paintLives, 1000);
+if (LIVES_OFF) document.getElementById('lives').style.display = 'none';
+const HOME = EMBED ? window.parent.__HOME : null;   // web build: the shell page gives us a way back to the menu
+document.getElementById('homeBtn').onclick = () => { if (HOME) window.parent.location.href = HOME; else if (EMBED) { document.getElementById('ov').classList.remove('show'); } else location.href = 'index.html'; };
+if (EMBED && !HOME) document.getElementById('homeBtn').style.display = 'none';
+if (SOON_FROM <= 11) { document.getElementById('soon2').style.display = ''; document.querySelector('.veil').classList.add('wide'); }
+
+// music: browsers need a tap first
+const muteBtn = document.getElementById('muteBtn');
+
+/* sound effects */
+const SFX = (() => {
+  const P = EMBED ? (window.parent.__sfx = window.parent.__sfx || {}) : {};
+  const AU = EMBED ? window.parent.Audio : Audio;
+  const VOL = { click: .55, drop: .4, merge: .75, star: .6, win: .6, fail: .6 };
+  const base = n => P[n] || (P[n] = Object.assign(new AU(ASSET('sfx/' + n + '.mp3')), { preload: 'auto' }));
+  ['click', 'drop', 'merge', 'star', 'win', 'fail'].forEach(base);
+  return { play(n, rate = 1, maxMs = 0) {
+    try {
+      if (lsGet('genso_music_muted') === 'true') return;
+      const a = base(n).cloneNode(); a.volume = VOL[n] || .6; a.preservesPitch = false; a.playbackRate = rate;
+      a.play().catch(() => {});
+      if (maxMs) setTimeout(() => { try { a.pause(); } catch (e) {} }, maxMs);
+    } catch (e) {}
+  } };
+})();
+document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('button')) SFX.play('click'); }, true);
+const TRACK = 'music_map.mp3';
+const POOL = EMBED ? (window.parent.__tracks = window.parent.__tracks || {}) : {};
+const bgm = POOL[TRACK] || (POOL[TRACK] = Object.assign(new (EMBED ? window.parent : window).Audio(ASSET(TRACK)), { loop: true, preload: 'auto' }));
+for (const k in POOL) if (k !== TRACK) POOL[k].pause();
+let muted = lsGet('genso_music_muted') === 'true';
+const applyMute = () => { for (const k in POOL) POOL[k].muted = muted; muteBtn.textContent = muted ? '🔇' : '🔊'; };
+applyMute();
+function start() { if (!bgm.paused) return; bgm.volume = 0.5; bgm.play().catch(() => {}); }
+muteBtn.onclick = () => { muted = !muted; applyMute(); lsSet('genso_music_muted', String(muted)); start(); };
+document.addEventListener('pointerdown', start);
+document.addEventListener('visibilitychange', () => { if (document.hidden) bgm.pause(); else start(); });
+start();
+
+fit(); addEventListener('resize', fit);
+const cur = render();
+// centre the view on the node we want to show (the one to play next, or the one just played)
+const focusId = parseInt(params.get('focus') || '0', 10);
+const target = (focusId && map.querySelectorAll('.node')[focusId - 1]) || cur || map.querySelector('.node');
+requestAnimationFrame(() => {
+  const r = target.getBoundingClientRect(), sr = scroller.getBoundingClientRect();
+  scroller.scrollTo({ left: scroller.scrollLeft + r.left - sr.left - innerWidth / 2 + r.width / 2, top: scroller.scrollTop + r.top - sr.top - innerHeight / 2 + r.height / 2 });
+});
+window.__map = { stages: STAGES, stars: () => stars };
+</script>
+</body>
+</html>

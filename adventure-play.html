@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Genso Adventure</title>
+<link href="assets/fonts/fonts.css" rel="stylesheet">
+<style>
+  :root{ --ink:#4A3B33; --dim:#8C7B70; --accent:#FF9E7A; --green:#4F7942; --panel:rgba(255,255,255,.86); --shadow:0 6px 18px rgba(60,40,30,.22); }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; overflow:hidden; font-family:'Quicksand',sans-serif; color:var(--ink);
+    -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; background:#6aa66b; }
+  /* blurred full-bleed copy of the stage background behind the centred app column (desktop) */
+  @property --dk { syntax:'<number>'; inherits:false; initial-value:0; }
+  #app{ --dk:0; transition:--dk 1.8s ease; }
+  #bgBlur{ position:fixed; inset:-30px; background-size:cover; background-position:center; filter:blur(18px) brightness(.85); z-index:0; }
+  #app{ position:relative; z-index:1; height:100dvh; max-width:560px; margin:0 auto; display:flex; flex-direction:column; align-items:center;
+    background-size:cover; background-position:center bottom; box-shadow:0 0 40px rgba(0,0,0,.35); overflow:hidden;
+    padding:max(8px, env(safe-area-inset-top)) 0 max(8px, env(safe-area-inset-bottom)); width:100%; }
+  .topbar{ width:100%; display:flex; align-items:center; gap:6px; padding:0 10px; }
+  .pill{ font:700 12px 'Quicksand',sans-serif; background:var(--panel); border:none; border-radius:18px; padding:7px 12px; color:var(--ink);
+    box-shadow:var(--shadow); cursor:pointer; white-space:nowrap; }
+  .pill:active{ transform:scale(.96); }
+  .title{ flex:1; text-align:center; background:var(--panel); border-radius:18px; padding:5px 10px; box-shadow:var(--shadow); min-width:0; }
+  .title b{ display:block; font:700 14px 'Baloo 2',sans-serif; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .title small{ font:600 10px 'Quicksand',sans-serif; color:var(--dim); letter-spacing:.5px; }
+  .goalbar{ min-height:46px; flex:0 0 auto; width:calc(100% - 20px); margin-top:8px; background:var(--panel); border-radius:16px; padding:7px 10px; box-shadow:var(--shadow);
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .goal{ display:flex; align-items:center; gap:6px; font:700 13px 'Baloo 2',sans-serif; }
+  .goal .dot{ min-width:30px; height:30px; padding:0 7px; box-sizing:border-box; border-radius:15px; border:2px solid; display:flex; align-items:center; justify-content:center; font-size:12px; line-height:1; white-space:nowrap; }
+  .goal .dot sub{ font-size:8px; line-height:1; vertical-align:baseline; position:relative; top:2px; }
+  .goalbar{ cursor:pointer; }
+  .goalbar{ position:relative; }
+  .goalbar .info{ position:absolute; top:-7px; right:-5px; width:20px; height:20px; border-radius:50%; background:#fff; border:1.5px solid #b9aaa0; color:#8a766a; font:800 12px 'Baloo 2',sans-serif; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 4px rgba(0,0,0,.15); }
+  .goal.done .dot{ box-shadow:0 0 0 3px #7be08a; }
+  .goal .cnt{ font-size:13px; }
+  .goal.done .cnt{ color:#2e9e46; }
+  .sep{ width:1px; height:22px; background:rgba(0,0,0,.12); }
+  .meter{ font:700 13px 'Baloo 2',sans-serif; display:flex; align-items:center; gap:4px; font-variant-numeric:tabular-nums; }
+  .meter span[id$=Txt]{ display:inline-block; min-width:4.2ch; text-align:left; }
+  .meter.warn{ color:#d6452f; animation:pulse .7s ease-in-out infinite; }
+  @keyframes pulse{ 50%{ transform:scale(1.12); } }
+  .playwrap{ flex:1; min-height:0; width:100%; display:flex; align-items:center; justify-content:center; padding:6px 0; }
+  canvas#game{ touch-action:none; cursor:pointer; display:block; max-width:100%; max-height:100%; aspect-ratio:620/820; height:100%; width:auto; }
+  .queue{ min-height:70px; flex:0 0 auto; width:calc(100% - 20px); background:var(--panel); border-radius:18px; padding:6px 10px; box-shadow:var(--shadow);
+    display:flex; align-items:center; gap:8px; }
+  .queue .lbl{ font:700 10px 'Quicksand',sans-serif; color:var(--dim); letter-spacing:.6px; text-align:center; line-height:1.15; min-width:44px; }
+  .queue .items{ min-height:52px; flex:1; display:flex; align-items:center; gap:7px; overflow:hidden; }
+  .qb{ flex:0 0 auto; border-radius:50%; border:2px solid; display:flex; align-items:center; justify-content:center; font-family:'Baloo 2',sans-serif; font-weight:700; }
+  .qb.now{ width:46px; height:46px; font-size:17px; box-shadow:0 0 0 3px #fff, 0 3px 10px rgba(0,0,0,.25); }
+  .qb.nx{ width:34px; height:34px; font-size:13px; opacity:.92; }
+  .qb.far{ width:26px; height:26px; font-size:10px; opacity:.6; }
+  .queue .more{ font:700 11px 'Quicksand',sans-serif; color:var(--dim); }
+  .movecount{ text-align:center; width:52px; flex:0 0 52px; font-variant-numeric:tabular-nums; }
+  .queue .more{ min-width:28px; text-align:right; }
+  .movecount b{ display:block; font:700 20px 'Baloo 2',sans-serif; line-height:1; }
+  .movecount small{ font:700 9px 'Quicksand',sans-serif; color:var(--dim); letter-spacing:.6px; }
+  /* overlays */
+  .ov{ position:absolute; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(40,28,22,.55); padding:18px; }
+  .ov.show{ display:flex; }
+  .card{ width:100%; max-width:400px; background:#fff; border-radius:24px; padding:20px 20px 16px; box-shadow:0 14px 40px rgba(0,0,0,.35); text-align:center; animation:pop .25s ease both; }
+  @keyframes pop{ from{ transform:scale(.92); opacity:0; } to{ transform:none; opacity:1; } }
+  .card .kicker{ font:700 11px 'Quicksand',sans-serif; letter-spacing:1.2px; color:var(--dim); }
+  .card h2{ font:800 24px 'Baloo 2',sans-serif; margin:2px 0 8px; color:var(--accent); line-height:1.1; }
+  .card p{ font:600 13px/1.5 'Quicksand',sans-serif; margin:6px 0; }
+  .rcp{ text-align:left; margin:8px 0 2px; padding:10px 12px; background:#faf6f2; border-radius:16px; }
+  .rcp h3{ display:flex; align-items:center; gap:8px; font:800 15px 'Baloo 2',sans-serif; margin:0 0 4px; }
+  .rcp ol{ margin:2px 0 0; padding:0; list-style:none; font:700 14px 'Baloo 2',sans-serif; color:#5a463b; }
+  .rcp li{ display:flex; align-items:center; gap:5px; flex-wrap:wrap; padding:2px 0; }
+  .rcp li .arrow{ color:#b9aaa0; } .rcp li .by{ color:#9a8a80; font-size:12px; }
+  .rcp .need{ font:600 12px 'Quicksand',sans-serif; color:#8a766a; margin:0 0 2px; }
+  .rcp sub{ font-size:.7em; }
+  .card .chips{ display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .rules{ text-align:left; margin:10px 0 0; padding:0; list-style:none; font:600 12.5px/1.45 'Quicksand',sans-serif; }
+  .rules li{ padding:3px 0 3px 22px; position:relative; }
+  .rules li:before{ content:'★'; position:absolute; left:0; color:#f5b800; }
+  .rules li.t:before{ content:'•'; color:var(--accent); left:6px; }
+  .btn{ font:800 15px 'Baloo 2',sans-serif; background:var(--accent); color:#fff; border:none; border-radius:999px; padding:10px 26px; cursor:pointer;
+    box-shadow:0 4px 0 #e07a55; margin:8px 4px 0; }
+  .btn.alt{ background:#e9e1db; color:var(--ink); box-shadow:0 4px 0 #cfc4bb; }
+  .btn:active{ transform:translateY(2px); box-shadow:0 2px 0 #e07a55; }
+  .stars{ font-size:46px; letter-spacing:6px; margin:4px 0; }
+  .stars span{ display:inline-block; color:#d9d2cb; transform:scale(.4); opacity:0; }
+  .stars span.on{ color:#ffb800; text-shadow:0 3px 0 #d98e00; animation:starin .45s cubic-bezier(.3,1.6,.5,1) forwards; }
+  .stars span.off{ transform:scale(1); opacity:1; }
+  @keyframes starin{ to{ transform:scale(1); opacity:1; } }
+  .why{ font:600 12px 'Quicksand',sans-serif; color:var(--dim); margin:0 0 6px; }
+  .ladder{ list-style:none; padding:0; margin:8px 0 0; text-align:left; font:600 12px 'Quicksand',sans-serif; }
+  .ladder li{ padding:2px 0; } .ladder li.hit{ color:#2e9e46; font-weight:700; } .ladder li.miss{ color:#a99a8f; }
+  .toast{ position:absolute; left:50%; top:112px; transform:translateX(-50%); z-index:15; background:rgba(60,40,30,.82); color:#fff; padding:6px 14px;
+    border-radius:16px; font:700 12px 'Quicksand',sans-serif; pointer-events:none; opacity:0; transition:opacity .25s; white-space:nowrap; }
+  .toast.show{ opacity:1; }
+</style>
+</head>
+<body>
+<div id="bgBlur"></div>
+<div id="app">
+  <div class="topbar">
+    <button class="pill" id="mapBtn">← Map</button>
+    <div class="title"><small id="stageKicker"></small><b id="stageName"></b></div>
+    <button class="pill" id="retryBtn">↺</button>
+    <button class="pill" id="muteBtn">🔊</button>
+  </div>
+  <div class="goalbar" id="goalbar"></div>
+  <div class="playwrap"><canvas id="game" width="620" height="820"></canvas></div>
+  <div class="queue">
+    <div class="movecount" id="moveBox"><b id="movesLeft">–</b><small id="movesLbl">MOVES</small></div>
+    <div class="items" id="queueItems"></div>
+    <div class="more" id="queueMore"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <div class="ov show" id="introOv"><div class="card" id="introCard"></div></div>
+  <div class="ov" id="resultOv"><div class="card" id="resultCard"></div></div>
+  <div class="ov" id="recipeOv"><div class="card" id="recipeCard"></div></div>
+  <div class="ov" id="confirmOv"><div class="card" id="confirmCard"></div></div>
+</div>
+
+<script src="assets/js/matter.min.js"></script>
+<script>
+const FEATURE_FLAGS = {
+  formaldehyde: false,
+};
+
+const SPECIES = {
+  H:  { kind:'element', name:'Hydrogen', mass:1,  fill:'#F3FAFF', stroke:'#A9D4F0' },
+  O:  { kind:'element', name:'Oxygen',   mass:16, fill:'#FFC2AC', stroke:'#E8703F' },
+  C:  { kind:'element', name:'Carbon',   mass:12, fill:'#F0DDA8', stroke:'#C9A662' },
+  N:  { kind:'element', name:'Nitrogen', mass:14, fill:'#C3D9FF', stroke:'#5C86E8' },
+  Cl: { kind:'element', name:'Chlorine', mass:35, fill:'#BFF2D6', stroke:'#3FB876' },
+  Na: { kind:'element', name:'Sodium',   mass:23, fill:'#E4CBFF', stroke:'#9C5FE0' },
+
+  // Fragments share one muted "still building" sandy tone (rather than
+  // borrowing colors from the finished molecules) so a half-built CH2 or
+  // NH never gets confused with a real, scorable molecule on the board.
+  CH:  { kind:'fragment', mass:13, fill:'#EAE0C6', stroke:'#B8A06A' },
+  CH2: { kind:'fragment', mass:14, fill:'#E6DABC', stroke:'#AC9358' },
+  CH3: { kind:'fragment', mass:15, fill:'#E2D4B0', stroke:'#A08648' },
+  NH:  { kind:'fragment', mass:15, fill:'#E2DBC8', stroke:'#A89A78' },
+  NH2: { kind:'fragment', mass:16, fill:'#DDD2B8', stroke:'#9C8C64' },
+
+  H2:   { kind:'molecule', name:'Hydrogen gas',      mass:2,  points:10, fill:'#DFF3FF', stroke:'#6FC3F0' },
+  O2:   { kind:'molecule', name:'Oxygen gas',        mass:32, points:10, fill:'#FFA184', stroke:'#E85A34' },
+  N2:   { kind:'molecule', name:'Nitrogen gas',      mass:28, points:10, fill:'#9FAEFF', stroke:'#3850D6' },
+  Cl2:  { kind:'molecule', name:'Chlorine gas',      mass:70, points:12, fill:'#8FEAB8', stroke:'#2FA866' },
+  HCl:  { kind:'molecule', name:'Hydrogen chloride', mass:36, points:15, fill:'#E4F27A', stroke:'#A0C22A' },
+  H2O:  { kind:'molecule', name:'Water',             mass:18, points:25, fill:'#5FE0EE', stroke:'#12A0B8' },
+  CO2:  { kind:'molecule', name:'Carbon dioxide',    mass:44, points:25, fill:'#D6C8AC', stroke:'#A2895C' },
+  NH3:  { kind:'molecule', name:'Ammonia',           mass:17, points:30, fill:'#C79CFF', stroke:'#7530D1' },
+  CH4:  { kind:'molecule', name:'Methane',           mass:16, points:30, fill:'#FFD24D', stroke:'#D19000' },
+  CH2O: { kind:'molecule', name:'Formaldehyde',      mass:30, points:32, fill:'#FFE39E', stroke:'#D1A030' },
+  NaCl: { kind:'molecule', name:'Table salt',        mass:58, points:20, fill:'#FFC0DA', stroke:'#E0468A' },
+  NaOH: { kind:'molecule', name:'Sodium hydroxide',  mass:40, points:28, fill:'#E8D9FF', stroke:'#8A4FD1' },
+  H2CO3:{ kind:'molecule', name:'Carbonic acid',     mass:62, points:30, fill:'#BFE9C9', stroke:'#3E9E5A' },
+};
+
+const RECIPES = [
+  { a:'H',  b:'H',  products:['H2'] , points:10 },
+  { a:'O',  b:'O',  products:['O2'] , points:10 },
+  { a:'N',  b:'N',  products:['N2'] , points:10 },
+  { a:'Cl', b:'Cl', products:['Cl2'], points:12 },
+  { a:'H',  b:'Cl', products:['HCl'], points:15 },
+  { a:'Na', b:'Cl', products:['NaCl'],points:20 },
+  { a:'H2', b:'O',  products:['H2O'], points:25 },
+  { a:'O2', b:'C',  products:['CO2'], points:25 },
+
+  { a:'C',   b:'H', products:['CH']  , points:0 },
+  { a:'CH',  b:'H', products:['CH2'] , points:0 },
+  { a:'CH2', b:'H', products:['CH3'] , points:0 },
+  { a:'CH3', b:'H', products:['CH4'] , points:30 },
+  { a:'CH2', b:'O', products:['CH2O'], points:32 },
+
+  { a:'N',   b:'H', products:['NH']  , points:0 },
+  { a:'NH',  b:'H', products:['NH2'] , points:0 },
+  { a:'NH2', b:'H', products:['NH3'] , points:30 },
+
+  { a:'CH4', b:'O2', products:['CO2','H2O','H2O'], points:60, name:'Combustion (methane)' },
+  { a:'Na',  b:'HCl', products:['NaCl','H'], points:20, name:'Sodium + hydrochloric acid' },
+  { a:'Na',  b:'H2O', products:['NaOH','H'], points:22, name:'Sodium + water' },
+  { a:'HCl', b:'NaOH', products:['NaCl','H2O'], points:26, name:'Neutralization' },
+  { a:'CO2', b:'H2O', products:['H2CO3'], points:30 },
+];
+
+const RECIPE_MAP = new Map();
+RECIPES.forEach((r, idx) => {
+  if (r.products[0] === 'CH2O' && !FEATURE_FLAGS.formaldehyde) return;
+  const key = r.a < r.b ? `${r.a}|${r.b}` : `${r.b}|${r.a}`;
+  RECIPE_MAP.set(key, { ...r, index: idx });
+});
+function matchRecipe(idA, idB) {
+  const key = idA < idB ? `${idA}|${idB}` : `${idB}|${idA}`;
+  return RECIPE_MAP.get(key) || null;
+}
+const SIDEBAR_MERGES = RECIPES.filter(r => r.products.length === 1 && r.points > 0 && (r.products[0] !== 'CH2O' || FEATURE_FLAGS.formaldehyde));
+const SIDEBAR_REACTIONS = RECIPES.filter(r => r.products.length > 1);
+
+const elementKeys = Object.keys(SPECIES).filter(k => SPECIES[k].kind === 'element');
+
+function darkenColor(hex, factor) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.round(((n >> 16) & 255) * factor);
+  const g = Math.round(((n >> 8) & 255) * factor);
+  const b = Math.round((n & 255) * factor);
+  return `rgb(${r},${g},${b})`;
+}
+function radiusFor(speciesId) {
+  const mass = SPECIES[speciesId].mass;
+  return Math.min(58, 20 + Math.sqrt(mass) * 3.5);
+}
+
+
+</script>
+<script>
+/* =========================================================
+   ADVENTURE PLAY — stage rules on top of the Kawaii engine
+   ========================================================= */
+const EMBED = (window.parent !== window) && !!window.parent.__GENSO_EMBED;   // single-file build: pages live in an iframe
+const ASSET = n => (EMBED && window.parent.ASSETS[n]) || 'assets/adventure/' + n;
+const goMap = f => EMBED ? window.parent.go('map', f) : (location.href = 'adventure.html?focus=' + f);
+const goPlay = id => EMBED ? window.parent.go('play', id) : (location.href = 'adventure-play.html?stage=' + id);
+const MEM = EMBED ? window.parent.__mem : {};
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return MEM[k] === undefined ? null : MEM[k]; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { MEM[k] = v; } };
+
+
+/* ---------- lives: 3 max, a failed stage costs 1, a restart costs 1/2, one life comes back every 20 min ---------- */
+const LIVES_MAX = 3, LIVES_REGEN_MS = 20 * 60 * 1000, FREE_STAGES = 3;
+const LIVES_OFF = (() => { try { return new URLSearchParams((EMBED ? window.parent : window).location.search).get('lives') === 'off'; } catch (e) { return false; } })();
+function livesState() {
+  let o = null; try { o = JSON.parse(lsGet('genso_adv_lives')); } catch (e) {}
+  const now = Date.now();
+  if (!o || typeof o.v !== 'number' || typeof o.t !== 'number') o = { v: LIVES_MAX, t: now };
+  return { v: Math.max(0, Math.min(LIVES_MAX, o.v + Math.max(0, now - o.t) / LIVES_REGEN_MS)), t: now };
+}
+const livesGet = () => livesState().v;
+function livesAdd(d) { const s = livesState(); s.v = Math.max(0, Math.min(LIVES_MAX, s.v + d)); lsSet('genso_adv_lives', JSON.stringify(s)); return s.v; }
+const livesFree = id => LIVES_OFF || id <= FREE_STAGES;
+const livesCanPlay = id => livesFree(id) || livesGet() > 0.001;
+function livesNextText() { const v = livesGet(); if (v >= LIVES_MAX - 0.001) return ''; const ms = (Math.floor(v + 1e-6) + 1 - v) * LIVES_REGEN_MS; const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function heartsHtml(v = livesGet()) {
+  const P = 'M12 21.5l-1.4-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.7L12 21.5z';
+  return '<span class="hearts">' + [0, 1, 2].map(i => { const f = Math.max(0, Math.min(1, v - i)); return `<svg width="18" height="17" viewBox="0 0 24 24"><path d="${P}" fill="#d9cfc9"/>${f > 0 ? `<svg x="0" y="0" width="${(f * 24).toFixed(1)}" height="24" viewBox="0 0 ${(f * 24).toFixed(1)} 24"><path d="${P}" fill="#ff5d73"/></svg>` : ''}</svg>`; }).join('') + '</span>';
+}
+const HEART_CSS = `.hearts{ display:inline-flex; gap:2px; vertical-align:middle; }`;
+document.head.insertAdjacentHTML('beforeend', '<style>' + HEART_CSS + '</style>');
+const STAGES = [{"id": 1, "name": "First Merge", "boss": false, "targets": {"H2O": 2}, "queue": ["O", "O", "H", "H", "H", "H", "O", "H"], "moves": 8, "timeS": null, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "auto"}, "ladder": ["Clear the stage"], "tip": "Tap or drag along the top, then let go to drop. H + H makes H₂, and H₂ + O makes water.", "showElapsed": false, "attract": 34}, {"id": 2, "name": "Watch Your Moves", "boss": false, "targets": {"CH4": 1}, "queue": ["H", "H", "C", "H", "H", "C"], "moves": 6, "timeS": null, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "both", "m": [6, 6, 5], "t": [99, 30, 20]}, "ladder": ["Clear it in 6 drops", "Under 30s", "5 drops and under 20s"], "tip": "C + H → CH → CH₂ → CH₃ → CH₄. Two H touching make H₂ — keep them apart!", "showElapsed": false, "attract": 24}, {"id": 3, "name": "Beat the Clock", "boss": false, "targets": {"H2O": 2}, "queue": ["O", "O", "H", "H", "H", "H", "H"], "moves": 7, "timeS": 30, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "time", "v": [30, 20, 14]}, "ladder": ["Clear it in 30s", "Under 20s", "Under 14s"], "tip": "The clock starts at your first drop.", "showElapsed": false, "attract": 18}, {"id": 4, "name": "Tight Squeeze", "boss": false, "targets": {"CO2": 1}, "queue": ["O", "C", "O", "O"], "moves": 4, "timeS": null, "fillLinePct": 60, "ban": ["CO2+H2O"], "stars": {"type": "line", "loose": 4}, "ladder": ["Clear it", "Never touch the line zone", "Never more than 4 pieces loose at once"], "tip": "O + O makes O₂, and O₂ + C makes CO₂.", "showElapsed": false, "attract": 12}, {"id": 5, "name": "Two Birds", "boss": false, "targets": {"H2O": 1, "CH4": 1}, "queue": ["H", "H", "H", "H", "C", "H", "O", "H", "C"], "moves": 9, "timeS": null, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "timeHidden", "v": [999, 35, 20]}, "ladder": ["Clear it", "Under 35s", "Under 20s"], "tip": "Water and methane together — decide who needs which atoms.", "showElapsed": true, "attract": 8}, {"id": 6, "name": "Split Focus", "boss": false, "targets": {"H2O": 1, "CH4": 1}, "queue": ["H", "C", "H", "H", "H", "H", "O", "H"], "moves": 8, "timeS": null, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "time", "v": [999, 75, 45]}, "ladder": ["Clear it", "Under 75s", "Under 45s"], "tip": null, "showElapsed": true, "attract": 0}, {"id": 7, "name": "Split Focus, Faster", "boss": false, "targets": {"H2O": 1, "CO2": 1, "CH4": 1}, "queue": ["O", "C", "H", "H", "H", "C", "O", "O", "H", "H", "H"], "moves": 11, "timeS": 60, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "time", "v": [60, 45, 32]}, "ladder": ["Clear it in 60s", "Under 45s", "Under 32s"], "tip": null, "showElapsed": false, "attract": 0}, {"id": 8, "name": "Split Focus, Tight", "boss": false, "targets": {"H2O": 2, "CO2": 1}, "queue": ["O", "O", "H", "O", "H", "O", "C", "H", "H"], "moves": 9, "timeS": null, "fillLinePct": 65, "ban": ["CO2+H2O"], "stars": {"type": "line", "loose": 7}, "ladder": ["Clear it", "Never touch the line zone", "Never more than 7 pieces loose at once"], "tip": null, "showElapsed": false, "attract": 0}, {"id": 9, "name": "One Last Thing", "boss": false, "targets": {"CO2": 2, "H2O": 1}, "queue": ["O", "H", "O", "O", "H", "C", "C", "O", "O"], "moves": 9, "timeS": null, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "timeHidden", "v": [999, 60, 35]}, "ladder": ["Clear it", "Under 60s", "Under 35s"], "tip": "A precise one: no spare atoms to waste.", "showElapsed": true, "attract": 0}, {"id": 10, "name": "The Bridge Warden", "boss": true, "targets": {"H2O": 1, "CO2": 1, "CH4": 1}, "queue": ["H", "H", "H", "H", "H", "H", "C", "O", "C", "H"], "moves": null, "timeS": 110, "fillLinePct": null, "ban": ["CO2+H2O"], "stars": {"type": "time", "v": [110, 90, 70]}, "ladder": ["Defeat all 3 waves in 110s", "Under 90s", "Under 70s"], "tip": "Boss! Three waves, a fresh jar each time, and one clock for all of them. (Placeholder name.)", "showElapsed": false, "attract": 0, "waves": [{"targets": {"H2O": 2, "CO2": 1}, "queue": ["O", "H", "C", "O", "O", "O", "H", "H", "H"], "moves": 9}, {"targets": {"CH4": 1, "CO2": 1, "H2O": 1}, "queue": ["H", "H", "H", "C", "O", "O", "O", "H", "H", "C", "H"], "moves": 11}, {"targets": {"H2O": 1, "CH4": 1}, "queue": ["H", "H", "O", "H", "H", "C", "H", "H"], "moves": 8}]}];
+const PROGRESS_KEY = 'genso_adv_progress_v1';
+const params = new URLSearchParams(window.__QS !== undefined ? window.__QS : location.search);
+const STAGE_ID = parseInt(params.get('stage') || '1', 10);
+const stage = STAGES.find(s => s.id === STAGE_ID) || STAGES[0];
+
+// ---- tunables (change here while playtesting) ----
+const FILL_LINE_PX_PER_PCT = 2.2;   // fill-line stages: line sits (pct * this) px above the floor
+const SETTLE_WAIT_MS = 2600;        // after the last allowed drop, wait this long for merges to finish
+const ATTRACT_GAP = 34;             // landed pieces that can react pull together when closer than this (px between edges)
+const ATTRACT_STEP = 0.9;
+const SIDE_DAMP = 0.965;            // per-frame sideways damping (1 = slippery, lower = stickier)           // ... by this many px per frame each
+// --------------------------------------------------
+
+// recipes switched off for this stage (e.g. CH4+O2 combustion)
+(stage.ban || []).forEach(p => { const [a, b] = p.split('+'); RECIPE_MAP.delete(a < b ? `${a}|${b}` : `${b}|${a}`); });
+
+const attractGap = stage.attract !== undefined ? stage.attract : ATTRACT_GAP;
+const { Engine, World, Bodies, Body, Events } = Matter;
+const engine = Engine.create(); engine.gravity.y = 1.0;
+const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+const W = 620, H = 820;
+const jarLeft = 70, jarRight = 550, jarTop = 120, floorY = 760, wallT = 30;
+const jarCenterX = (jarLeft + jarRight) / 2;
+const topLineY = jarTop - 40;
+const fillLineY = stage.fillLinePct ? floorY - stage.fillLinePct * FILL_LINE_PX_PER_PCT : topLineY;
+
+World.add(engine.world, [
+  Bodies.rectangle(jarLeft - wallT / 2, (topLineY + floorY) / 2, wallT, floorY - topLineY + wallT, { isStatic: true, friction: 0.3, restitution: 0.1 }),
+  Bodies.rectangle(jarRight + wallT / 2, (topLineY + floorY) / 2, wallT, floorY - topLineY + wallT, { isStatic: true, friction: 0.3, restitution: 0.1 }),
+  Bodies.rectangle(jarCenterX, floorY + wallT / 2, jarRight - jarLeft + wallT * 2, wallT, { isStatic: true, friction: 0.9, restitution: 0.05 }),
+]);
+
+/* ---------- state ---------- */
+let blobRegistry = new Map(), effects = [];
+let lifeCharged = false;
+let gameOver = true;               // true until the intro "Start" is pressed
+let movesUsed = 0, totalDrops = 0, started = false, startedAt = 0, timeLeft = stage.timeS || 0, elapsed = 0;
+let lastDropAt = 0, nearMiss = false, maxLoose = 0, queuePos = 0;
+let dropX = jarCenterX;
+const WAVES = stage.waves || [{ targets: stage.targets, queue: stage.queue, moves: stage.moves }];
+let waveIdx = 0, curTargets = WAVES[0].targets, queue = WAVES[0].queue.slice(), moveLimit = WAVES[0].moves || queue.length;
+let waveBusy = false;
+
+function curSym() { return queue[queuePos]; }
+
+function spawnBlob(speciesId, x, y, vx = 0, vy = 0, spawnedAt = Date.now(), entered = false) {
+  const body = Bodies.circle(x, y, radiusFor(speciesId), { restitution: 0.18, friction: 0.5, frictionAir: 0.012, density: 0.0018, label: 'blob' });
+  Body.setVelocity(body, { x: vx, y: vy });
+  blobRegistry.set(body.id, { speciesId, body, spawnedAt, entered });
+  World.add(engine.world, body);
+  return body;
+}
+function burst(x, y, color) { effects.push({ type: 'burst', x, y, color, life: 1.0 }); }
+function floatText(x, y, text, size) { effects.push({ type: 'text', x, y, text, life: 1.0, size: size || 'normal', delay: 0 }); }
+
+function handleCollisionPair(A, B) {
+  if (gameOver) return;
+  const ea = blobRegistry.get(A.id), eb = blobRegistry.get(B.id);
+  if (!ea || !eb) return;
+  if (ea.entered || eb.entered) { ea.entered = true; eb.entered = true; }
+  if (!ea.entered || !eb.entered) return;
+  const recipe = matchRecipe(ea.speciesId, eb.speciesId);
+  if (!recipe) return;
+  const cx = (A.position.x + B.position.x) / 2, cy = (A.position.y + B.position.y) / 2;
+  const minSpawnedAt = Math.min(ea.spawnedAt, eb.spawnedAt);
+  SFX.play('merge', 0.95 + Math.random() * 0.15);
+  World.remove(engine.world, A); World.remove(engine.world, B);
+  blobRegistry.delete(A.id); blobRegistry.delete(B.id);
+  recipe.products.forEach((pid, i) => {
+    const n = recipe.products.length;
+    const angle = n === 1 ? -Math.PI / 2 : (Math.PI * 2 / n) * i;
+    spawnBlob(pid, cx + Math.cos(angle) * 8, cy + Math.sin(angle) * 8,
+      n === 1 ? 0 : Math.cos(angle) * 2.5, n === 1 ? -1.5 : Math.sin(angle) * 2.5 - 1.5, n === 1 ? minSpawnedAt : Date.now(), true);
+  });
+  const first = SPECIES[recipe.products[0]];
+  if (first.kind === 'molecule') floatText(cx, cy, recipe.products.length === 1 ? first.name : (recipe.name || 'Reaction'), 'big');
+  burst(cx, cy, first.fill);
+  refreshGoals();
+}
+function handleCollisionEvent(evt) {
+  if (gameOver) return;
+  for (const pair of evt.pairs) {
+    if (pair.bodyA.isStatic || pair.bodyB.isStatic) {
+      const e = blobRegistry.get(pair.bodyA.isStatic ? pair.bodyB.id : pair.bodyA.id);
+      if (e) e.entered = true;
+    }
+    for (const b of [pair.bodyA, pair.bodyB]) {
+      const e = blobRegistry.get(b.id);
+      if (e && e.dropSfx) {
+        e.dropSfx = false;
+        const o = b === pair.bodyA ? pair.bodyB : pair.bodyA, eo = blobRegistry.get(o.id);
+        if (!(eo && matchRecipe(e.speciesId, eo.speciesId))) SFX.play('drop');     // a merge has its own sound
+      }
+    }
+    handleCollisionPair(pair.bodyA, pair.bodyB);
+  }
+}
+Events.on(engine, 'collisionStart', handleCollisionEvent);
+Events.on(engine, 'collisionActive', handleCollisionEvent);
+Events.on(engine, 'afterUpdate', () => {
+  if (gameOver) return;
+  const blobs = [...blobRegistry.values()];
+  // jelly-like: pieces lose sideways speed and spin quickly, so they stay roughly where they land
+  for (const e of blobs) { const v = e.body.velocity; Body.setVelocity(e.body, { x: v.x * SIDE_DAMP, y: v.y }); Body.setAngularVelocity(e.body, e.body.angularVelocity * 0.88); }
+  for (let i = 0; i < blobs.length; i++) for (let j = i + 1; j < blobs.length; j++) {
+    const a = blobs[i], b = blobs[j];
+    if (!blobRegistry.has(a.body.id) || !blobRegistry.has(b.body.id)) continue;
+    const dx = a.body.position.x - b.body.position.x, dy = a.body.position.y - b.body.position.y;
+    const dist = Math.hypot(dx, dy), touch = a.body.circleRadius + b.body.circleRadius;
+    if (dist <= touch + 1.5) { handleCollisionPair(a.body, b.body); continue; }
+    // gentle pull between landed pieces that can actually react, so "place it next to its partner" works
+    if (a.entered && b.entered && dist < touch + attractGap && matchRecipe(a.speciesId, b.speciesId)) {
+      const s = Math.sign(dx) || 1;
+      Body.translate(a.body, { x: -s * ATTRACT_STEP, y: 0 });
+      Body.translate(b.body, { x: s * ATTRACT_STEP, y: 0 });
+    }
+  }
+});
+
+/* ---------- goals ---------- */
+function fmt(id) { return id.replace(/(\d+)/g, '<sub>$1</sub>'); }
+function countOf(id) { let n = 0; for (const e of blobRegistry.values()) if (e.speciesId === id) n++; return n; }
+function goalMet() { return Object.entries(curTargets).every(([id, n]) => countOf(id) >= n); }
+function buildGoalBar() {
+  const bar = document.getElementById('goalbar'); bar.innerHTML = '';
+  for (const [id, n] of Object.entries(curTargets)) {
+    const sp = SPECIES[id];
+    const g = document.createElement('div'); g.className = 'goal'; g.id = 'goal-' + id;
+    g.innerHTML = `<span class="dot" style="background:${sp.fill};border-color:${sp.stroke};color:${sp.stroke}">${fmt(id)}</span><span class="cnt"><span class="have">0</span>/${n}</span>`;
+    bar.appendChild(g);
+  }
+  if (WAVES.length > 1) bar.insertAdjacentHTML('afterbegin', `<span class="meter" id="waveTag">Wave ${waveIdx + 1}/${WAVES.length}</span><span class="sep"></span>`);
+  if (WAVES[waveIdx].moves) bar.insertAdjacentHTML('beforeend', '<span class="sep"></span><span class="meter" id="mvMeter">👣 <span id="mvTxt"></span></span>');
+  if (stage.timeS) bar.insertAdjacentHTML('beforeend', '<span class="sep"></span><span class="meter" id="tmMeter">⏱ <span id="tmTxt"></span></span>');
+  if (stage.showElapsed) bar.insertAdjacentHTML('beforeend', '<span class="sep"></span><span class="meter" style="opacity:.55">⏱ <span id="elTxt">0s</span></span>');
+  if (stage.fillLinePct) bar.insertAdjacentHTML('beforeend', '<span class="sep"></span><span class="meter">🟠 fill line</span>');
+  bar.insertAdjacentHTML('beforeend', '<span class="info">?</span>');
+}
+function recipePlan(id, depth = 0) {
+  if (SPECIES[id].kind === 'element') return { cost: 0, steps: [], need: { [id]: 1 } };
+  if (depth > 5) return null;
+  let best = null;
+  for (const r of RECIPES) {
+    if (!r.products.includes(id)) continue;
+    const pa = recipePlan(r.a, depth + 1), pb = recipePlan(r.b, depth + 1);
+    if (!pa || !pb) continue;
+    const cost = pa.cost + pb.cost + 1;
+    if (!best || cost < best.cost) {
+      const need = { ...pa.need }; for (const k in pb.need) need[k] = (need[k] || 0) + pb.need[k];
+      best = { cost, steps: [...pa.steps, ...pb.steps, r], need };
+    }
+  }
+  return best;
+}
+const chipHtml = id => { const sp = SPECIES[id]; return `<span class="dot" style="display:inline-flex;min-width:26px;height:26px;padding:0 6px;box-sizing:border-box;border-radius:13px;border:2px solid ${sp.stroke};background:${sp.fill};color:${sp.stroke};align-items:center;justify-content:center;font-size:12px;line-height:1;white-space:nowrap">${fmt(id)}</span>`; };
+let recipeOpenedAt = 0;
+function openRecipes() {
+  if (document.getElementById('introOv').classList.contains('show')) return;
+  if (document.getElementById('resultOv').classList.contains('show')) return;
+  let h = '<div class="kicker">RECIPES</div><h2 style="margin:2px 0 6px">How to make it</h2>';
+  for (const id of Object.keys(curTargets)) {
+    const pl = recipePlan(id); if (!pl) continue;
+    const need = Object.entries(pl.need).map(([k, n]) => `${n} × ${fmt(k)}`).join(' &nbsp;·&nbsp; ');
+    const seen = new Set(), steps = pl.steps.filter(r => { const k = r.a + '+' + r.b; if (seen.has(k)) return false; seen.add(k); return true; });
+    h += `<div class="rcp"><h3>${chipHtml(id)} ${SPECIES[id].name}</h3><div class="need">Atoms needed: ${need}</div><ol>` +
+      steps.map(r => `<li>${chipHtml(r.a)}<span class="arrow">+</span>${chipHtml(r.b)}<span class="arrow">→</span>${chipHtml(r.products[0])}${r.products.length > 1 ? `<span class="by">(and a free ${fmt(r.products[1])})</span>` : ''}</li>`).join('') + '</ol></div>';
+  }
+  h += '<button class="btn" id="rcpClose" style="margin-top:10px">Got it</button>';
+  document.getElementById('recipeCard').innerHTML = h;
+  document.getElementById('recipeOv').classList.add('show');
+  recipeOpenedAt = Date.now();
+  document.getElementById('rcpClose').onclick = closeRecipes;
+}
+function closeRecipes() {
+  const ov = document.getElementById('recipeOv'); if (!ov.classList.contains('show')) return;
+  ov.classList.remove('show');
+  if (started) startedAt += Date.now() - recipeOpenedAt;      // the clock does not run while the recipes are open
+  lastDropAt = Date.now();
+}
+document.getElementById('recipeOv').addEventListener('click', e => { if (e.target.id === 'recipeOv') closeRecipes(); });
+document.getElementById('goalbar').addEventListener('click', openRecipes);
+function refreshGoals() {
+  for (const [id, n] of Object.entries(curTargets)) {
+    const have = countOf(id), g = document.getElementById('goal-' + id); if (!g) continue;
+    g.querySelector('.have').textContent = Math.min(have, n);
+    g.classList.toggle('done', have >= n);
+  }
+  maxLoose = Math.max(maxLoose, blobRegistry.size);
+}
+function refreshMeters() {
+  const mv = document.getElementById('mvTxt'); if (mv) mv.textContent = (moveLimit - movesUsed) + ' left';
+  const tm = document.getElementById('tmTxt');
+  if (tm) { tm.textContent = Math.max(0, Math.ceil(timeLeft)) + 's'; document.getElementById('tmMeter').classList.toggle('warn', started && timeLeft <= 10); }
+  const el = document.getElementById('elTxt'); if (el) el.textContent = Math.floor(elapsed) + 's';
+  document.getElementById('movesLeft').textContent = Math.max(0, queue.length - queuePos);
+  document.getElementById('movesLbl').textContent = stage.moves ? 'DROPS' : 'DROPS';
+}
+function buildQueueUI() {
+  const box = document.getElementById('queueItems'); box.innerHTML = '';
+  const limit = Math.min(queue.length, WAVES[waveIdx].moves ? queuePos + moveLimit - movesUsed : queue.length);
+  for (let i = queuePos; i < Math.min(limit, queuePos + 7); i++) {
+    const sp = SPECIES[queue[i]], k = i - queuePos;
+    const d = document.createElement('div'); d.className = 'qb ' + (k === 0 ? 'now' : k < 3 ? 'nx' : 'far');
+    d.style.cssText = `background:${sp.fill};border-color:${sp.stroke};color:${sp.stroke}`; d.textContent = queue[i];
+    box.appendChild(d);
+  }
+  const rest = limit - queuePos - 7;
+  document.getElementById('queueMore').textContent = rest > 0 ? `+${rest}` : '';
+}
+
+/* ---------- input ---------- */
+function pointerToDropX(clientX) {
+  const rect = canvas.getBoundingClientRect(), s = W / rect.width, x = (clientX - rect.left) * s;
+  const r = curSym() ? radiusFor(curSym()) : 30;
+  return Math.max(jarLeft + r + 3, Math.min(jarRight - r - 3, x));
+}
+canvas.addEventListener('pointermove', e => { dropX = pointerToDropX(e.clientX); });
+canvas.addEventListener('pointerdown', e => { if (!e.isPrimary) return; e.preventDefault(); dropX = pointerToDropX(e.clientX); canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointerup', e => { if (!e.isPrimary) return; dropX = pointerToDropX(e.clientX); commitDrop(); });
+
+function canDrop() { return !gameOver && !waveBusy && queuePos < queue.length && movesUsed < moveLimit && Date.now() - lastDropAt > 260; }
+function commitDrop() {
+  if (!canDrop()) return;
+  lastDropAt = Date.now();
+  if (!started) { started = true; startedAt = Date.now(); }
+  startMusic();
+  const nb_ = spawnBlob(curSym(), dropX, jarTop - 40); blobRegistry.get(nb_.id).dropSfx = true;
+  queuePos++; movesUsed++; totalDrops++;
+  maxLoose = Math.max(maxLoose, blobRegistry.size);
+  buildQueueUI(); refreshMeters();
+  if (movesUsed >= moveLimit || queuePos >= queue.length) outOfDrops = true;
+}
+let outOfDrops = false;
+
+
+/* ---------- sound effects (shared with the shell so they survive page changes) ---------- */
+const SFX = (() => {
+  const P = EMBED ? (window.parent.__sfx = window.parent.__sfx || {}) : {};
+  const AU = EMBED ? window.parent.Audio : Audio;
+  const VOL = { click: .55, drop: .4, merge: .75, star: .6, win: .6, fail: .6 };
+  const base = n => P[n] || (P[n] = Object.assign(new AU(ASSET('sfx/' + n + '.mp3')), { preload: 'auto' }));
+  ['click', 'drop', 'merge', 'star', 'win', 'fail'].forEach(base);
+  return { play(n, rate = 1, maxMs = 0) {
+    try {
+      if (lsGet('genso_music_muted') === 'true') return;
+      const a = base(n).cloneNode(); a.volume = VOL[n] || .6; a.preservesPitch = false; a.playbackRate = rate;
+      a.play().catch(() => {});
+      if (maxMs) setTimeout(() => { try { a.pause(); } catch (e) {} }, maxMs);
+    } catch (e) {}
+  } };
+})();
+document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('button')) SFX.play('click'); }, true);
+/* ---------- music ---------- */
+const muteBtn = document.getElementById('muteBtn');
+const TRACK = stage.boss ? 'music_boss.mp3' : 'music_stage.mp3';
+const POOL = EMBED ? (window.parent.__tracks = window.parent.__tracks || {}) : {};
+const bgm = POOL[TRACK] || (POOL[TRACK] = Object.assign(new (EMBED ? window.parent : window).Audio(ASSET(TRACK)), { loop: true, preload: 'auto' }));
+for (const k in POOL) if (k !== TRACK) POOL[k].pause();
+let musicMuted = lsGet('genso_music_muted') === 'true';
+const applyMute = () => { for (const k in POOL) POOL[k].muted = musicMuted; muteBtn.textContent = musicMuted ? '🔇' : '🔊'; };
+applyMute();
+function startMusic() { if (!bgm.paused) return; bgm.volume = 0.5; bgm.play().catch(() => {}); }
+muteBtn.addEventListener('click', () => { musicMuted = !musicMuted; applyMute(); lsSet('genso_music_muted', String(musicMuted)); startMusic(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) bgm.pause(); else startMusic(); });
+document.addEventListener('pointerdown', startMusic);   // fallback if the browser blocked autoplay
+startMusic();                                            // play straight away, also under the intro pop-up
+/* ---------- win / fail ---------- */
+const aboveSince = new Map();
+function evalStars() {
+  const r = stage.stars, t = elapsed, m = totalDrops;
+  const ladder = stage.ladder; let hit = [true, false, false];
+  if (r.type === 'auto') hit = [true, true, true];
+  else if (r.type === 'moves') hit = [true, m <= r.v[1], m <= r.v[2]];
+  else if (r.type === 'time') hit = [true, t <= r.v[1], t <= r.v[2]];
+  else if (r.type === 'both') hit = [true, m <= r.m[1] && t <= r.t[1], m <= r.m[2] && t <= r.t[2]];
+  else if (r.type === 'line') { const a = !nearMiss, b = a && maxLoose <= r.loose; hit = [true, a, b]; }
+  else if (r.type === 'timeHidden') hit = [true, t < r.v[1], t < r.v[2]];
+  return { stars: hit.filter(Boolean).length, hit, ladder };
+}
+function endStage(win, why) {
+  if (gameOver && !started) return;
+  gameOver = true;
+  const card = document.getElementById('resultCard');
+  if (win) {
+    const { stars, hit, ladder } = evalStars();
+    saveStars(stage.id, stars);
+    const nextId = STAGES.find(s => s.id === stage.id + 1) ? stage.id + 1 : null;
+    card.innerHTML = `<div class="kicker">${stage.boss ? 'BOSS CLEARED' : 'STAGE CLEARED'}</div><h2>${stage.name}</h2>
+      <div class="stars">${[0, 1, 2].map(i => `<span class="${i < stars ? 'on' : 'off'}" style="animation-delay:${.25 + i * .35}s">★</span>`).join('')}</div>
+      <p class="why">${(stage.moves || stage.waves) ? totalDrops + ' drops' : ''}${(stage.moves || stage.waves) && (stage.timeS || stage.showElapsed || stage.stars.type === 'both') ? ' · ' : ''}${(stage.timeS || stage.showElapsed || stage.stars.type === 'both' || stage.stars.type === 'time') ? Math.round(elapsed) + 's' : ''}</p>
+      <ul class="ladder">${ladder.map((l, i) => `<li class="${hit[i] ? 'hit' : 'miss'}">${hit[i] ? '★' : '☆'} ${l}</li>`).join('')}</ul>
+      ${nextId ? `<button class="btn" id="nextBtn">Next stage ▶</button>` : `<p class="why">${stage.id === 10 ? '' : stage.id === 20 ? 'That\'s the end of Arc 2 — the snowy peak awaits…' : ''}</p>`}
+      <button class="btn alt" id="retry2">↺ Replay</button><button class="btn alt" id="map2">Map</button>`;
+    document.getElementById('resultOv').classList.add('show');
+    SFX.play('win'); [0, 1, 2].forEach(i => { if (i < stars) setTimeout(() => SFX.play('star', [1, 1.19, 1.41][i], 650), (.25 + i * .35) * 1000 + 150); });
+    const nb = document.getElementById('nextBtn'); if (nb) nb.onclick = () => { goPlay(nextId); };
+  } else {
+    let lifeLine = '';
+    if (!livesFree(stage.id) && !lifeCharged) { lifeCharged = true; livesAdd(-1); lifeLine = `<p style="margin:6px 0">−1 life &nbsp;${heartsHtml()}</p>`; }
+    const can = livesCanPlay(stage.id);
+    card.innerHTML = `<div class="kicker">${stage.boss ? 'BOSS' : 'STAGE'} FAILED</div><h2>${why}</h2>${lifeLine}
+      <p>${stage.failHint || 'Plan the pairs before you drop — what must touch what?'}</p>
+      ${can ? '<button class="btn" id="retry2">↺ Try again</button>' : `<p style="margin:6px 0;font-weight:700">Out of lives! Next life in <span class="lifeTimer">${livesNextText()}</span></p><button class="btn" id="retry2" disabled style="opacity:.45">Refill (coming soon)</button>`}<button class="btn alt" id="map2">Map</button>`;
+    document.getElementById('resultOv').classList.add('show'); SFX.play('fail');
+  }
+  document.getElementById('retry2').onclick = () => { if (livesCanPlay(stage.id)) goPlay(stage.id); };
+  document.getElementById('map2').onclick = () => goMap(stage.id);
+}
+function celebrate() {
+  if (stage.boss) setDark(0);        // the gloom lifts
+  const cols = ['#FFD24D', '#5FE0EE', '#FFC2AC', '#E4CBFF', '#7be08a'];
+  for (let i = 0; i < 18; i++) setTimeout(() => burst(jarLeft + 40 + Math.random() * (jarRight - jarLeft - 80), 200 + Math.random() * 450, cols[i % cols.length]), i * 110);
+  floatText(jarCenterX, 330, stage.boss ? 'BOSS DEFEATED!' : 'Cleared!', 'big');
+}
+function showBanner(t) { const el = document.getElementById('toast'); el.textContent = t; el.style.fontSize = '20px'; el.style.top = '190px'; el.classList.add('show'); setTimeout(() => { el.classList.remove('show'); el.style.fontSize = ''; el.style.top = ''; }, 1600); }
+function nextWave() {
+  waveBusy = true;
+  const cols = ['#FFD24D', '#5FE0EE', '#E4CBFF'];
+  [...blobRegistry.values()].forEach((e, i) => { burst(e.body.position.x, e.body.position.y, cols[i % 3]); });
+  setTimeout(() => {
+    for (const e of blobRegistry.values()) World.remove(engine.world, e.body);
+    blobRegistry.clear(); aboveSince.clear();
+    waveIdx++; if (stage.boss) setDark(0.5 * (1 - waveIdx / WAVES.length)); curTargets = WAVES[waveIdx].targets; queue = WAVES[waveIdx].queue.slice(); moveLimit = WAVES[waveIdx].moves || queue.length;
+    queuePos = 0; movesUsed = 0; outOfDrops = false; lastDropAt = Date.now() + 600;
+    buildGoalBar(); refreshGoals(); refreshMeters(); buildQueueUI();
+    showBanner(`Wave ${waveIdx + 1} of ${WAVES.length}`); waveBusy = false;
+  }, 1300);
+}
+function saveStars(id, n) {
+  try { const p = JSON.parse(lsGet(PROGRESS_KEY) || '{}'); p.stars = p.stars || {}; if ((p.stars[id] || 0) < n) p.stars[id] = n; lsSet(PROGRESS_KEY, JSON.stringify(p)); } catch (e) {}
+}
+
+setInterval(() => {
+  if (gameOver) return;
+  const now = Date.now();
+  if (started) { elapsed = (now - startedAt) / 1000; if (stage.timeS) timeLeft = Math.max(0, stage.timeS - elapsed); }
+  refreshMeters();
+  if (!waveBusy && goalMet()) {
+    if (waveIdx < WAVES.length - 1) { nextWave(); return; }
+    gameOver = true; if (stage.boss) celebrate(); setTimeout(() => { gameOver = false; endStage(true); }, stage.boss ? 2600 : 800); return;
+  }
+  if (waveBusy) return;
+  if (stage.timeS && timeLeft <= 0) return endStage(false, "Time's up!");
+  // fill line: pieces resting above the line for a sustained moment
+  const seen = new Set();
+  for (const e of blobRegistry.values()) {
+    const b = e.body, speed = Math.hypot(b.velocity.x, b.velocity.y);
+    if (now - e.spawnedAt < 1200 || !e.entered) continue;
+    const top = b.position.y - b.circleRadius;
+    if (stage.fillLinePct && speed < 1.2 && top < fillLineY + 6) nearMiss = true;
+    if (top < fillLineY) {
+      seen.add(b.id);
+      if (!aboveSince.has(b.id)) aboveSince.set(b.id, now);
+      else if (now - aboveSince.get(b.id) >= 600) return endStage(false, stage.fillLinePct ? 'Over the fill line!' : "Jar's full!");
+    }
+  }
+  for (const id of [...aboveSince.keys()]) if (!seen.has(id)) aboveSince.delete(id);
+  if (outOfDrops && now - lastDropAt > SETTLE_WAIT_MS) {
+    const moving = [...blobRegistry.values()].some(e => Math.hypot(e.body.velocity.x, e.body.velocity.y) > 0.6);
+    if (!moving || now - lastDropAt > SETTLE_WAIT_MS * 2) endStage(false, WAVES[waveIdx].moves ? 'Out of moves!' : 'Out of atoms!');
+  }
+}, 100);
+
+/* ---------- render ---------- */
+function drawFace(r) {
+  ctx.fillStyle = 'rgba(60,45,40,0.75)';
+  const eyeDx = r * 0.32, eyeDy = -r * 0.18, eyeR = Math.max(1.4, r * 0.09);
+  ctx.beginPath(); ctx.arc(-eyeDx, eyeDy, eyeR, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(eyeDx, eyeDy, eyeR, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath();
+  ctx.strokeStyle = 'rgba(60,45,40,0.75)';
+  ctx.lineWidth = Math.max(1.2, r * 0.07);
+  ctx.lineCap = 'round';
+  ctx.arc(0, eyeDy + r * 0.18, r * 0.22, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+}
+
+function drawBlob(entry) {
+  const { speciesId, body, spawnedAt } = entry;
+  const sp = SPECIES[speciesId];
+  const r = radiusFor(speciesId);
+  const age = Date.now() - spawnedAt;
+  const pop = age < 180 ? 0.55 + 0.45 * (age / 180) : 1;
+
+  ctx.save();
+  ctx.translate(body.position.x, body.position.y);
+  ctx.scale(pop, pop);
+
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = sp.fill;
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = sp.stroke;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.32, -r * 0.38, r * 0.32, r * 0.2, -0.5, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fill();
+
+  drawFace(r);
+
+  ctx.fillStyle = darkenColor(sp.stroke, 0.55);
+  ctx.font = `700 ${Math.max(9, r * 0.36)}px 'Baloo 2', sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(speciesId, 0, r * 0.42);
+
+  ctx.restore();
+}
+
+function drawEffects(dt) {
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const fx = effects[i];
+    if (fx.delay > 0){ fx.delay -= dt; continue; } // not yet due — held invisible
+    fx.life -= dt * 0.9;
+    if (fx.life <= 0) { effects.splice(i, 1); continue; }
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, fx.life);
+    if (fx.type === 'text') {
+      ctx.fillStyle = fx.size==='huge' ? '#FFD24D' : '#FF9E7A';
+      const px = fx.size==='huge' ? 30 : fx.size==='big' ? 23 : 16;
+      const rise = fx.size==='huge' ? 54 : fx.size==='big' ? 42 : 34;
+      ctx.font = `700 ${px}px 'Baloo 2', sans-serif`;
+      ctx.textAlign = 'center';
+      if (fx.size==='huge' || fx.size==='big'){
+        ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 6;
+      }
+      ctx.fillText(fx.text, fx.x, fx.y - (1 - fx.life) * rise);
+    } else if (fx.type === 'burst') {
+      ctx.strokeStyle = fx.color || '#FF9E7A';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, (1 - fx.life) * 44, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+
+
+function drawJar() {
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(jarLeft, topLineY); ctx.lineTo(jarLeft, floorY - 14); ctx.quadraticCurveTo(jarLeft, floorY, jarLeft + 14, floorY);
+  ctx.lineTo(jarRight - 14, floorY); ctx.quadraticCurveTo(jarRight, floorY, jarRight, floorY - 14); ctx.lineTo(jarRight, topLineY);
+  ctx.fillStyle = 'rgba(30,50,40,0.20)'; ctx.fill();
+  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.stroke();
+  if (stage.fillLinePct) {
+    ctx.setLineDash([10, 7]); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,120,70,0.95)';
+    ctx.beginPath(); ctx.moveTo(jarLeft + 4, fillLineY); ctx.lineTo(jarRight - 4, fillLineY); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(jarLeft + 8, fillLineY - 22, 84, 18);
+    ctx.fillStyle = '#d6452f'; ctx.font = "700 12px 'Quicksand',sans-serif"; ctx.textAlign = 'left'; ctx.fillText('FILL LINE', jarLeft + 14, fillLineY - 9);
+  }
+  if (!gameOver && curSym()) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 3; ctx.setLineDash([4, 7]);
+    ctx.beginPath(); ctx.moveTo(dropX, jarTop - 30); ctx.lineTo(dropX, floorY - 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+function drawPreview() {
+  const id = curSym(); if (gameOver || !id) return;
+  const sp = SPECIES[id], r = radiusFor(id), y = jarTop - 52;
+  ctx.save(); ctx.globalAlpha = 0.85;
+  ctx.beginPath(); ctx.arc(dropX, y, r, 0, Math.PI * 2); ctx.fillStyle = sp.fill; ctx.fill(); ctx.strokeStyle = sp.stroke; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = sp.stroke; ctx.font = `700 ${r * 1.1}px 'Baloo 2', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(id, dropX, y + 2); ctx.restore();
+}
+const STEP = 1000 / 60; let acc = 0;
+let lastTime = performance.now();
+function renderLoop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
+  acc += dt * 1000; while (acc >= STEP) { Engine.update(engine, STEP); acc -= STEP; }
+  ctx.clearRect(0, 0, W, H);
+  drawJar();
+  for (const e of blobRegistry.values()) drawBlob(e);
+  drawPreview(); drawEffects(dt);
+  requestAnimationFrame(renderLoop);
+}
+requestAnimationFrame(renderLoop);
+
+/* ---------- intro / setup ---------- */
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1800); }
+function init() {
+  const bg = ASSET(stage.boss ? 'bg_boss' + stage.id + '.jpg' : stage.id > 10 ? 'bg_arc2.jpg' : 'bg_arc1.jpg');
+  window.setDark = d => { const a = document.getElementById('app'); a.style.setProperty('--dk', d); };
+  document.getElementById('app').style.backgroundImage = stage.boss
+    ? `radial-gradient(ellipse at 50% 45%, rgba(6,8,24,calc(var(--dk) * .25)) 30%, rgba(4,4,16,calc(var(--dk) * 1.25)) 100%), linear-gradient(rgba(8,10,30,var(--dk)), rgba(8,10,30,var(--dk))), url(${bg})`
+    : `url(${bg})`;
+  if (stage.boss) { document.getElementById('app').style.transition = 'none'; setDark(0.5); void document.getElementById('app').offsetWidth; document.getElementById('app').style.transition = ''; }
+  document.getElementById('bgBlur').style.backgroundImage = `url(${bg})`;
+  document.getElementById('stageKicker').textContent = (stage.boss ? 'BOSS · ' : 'STAGE ') + stage.id;
+  document.getElementById('stageName').textContent = stage.name;
+  buildGoalBar(); refreshGoals(); refreshMeters(); buildQueueUI();
+  const chips = (stage.waves ? Object.entries(Object.assign({}, ...stage.waves.map(w => w.targets))) : Object.entries(stage.targets)).map(([id, n]) => { const sp = SPECIES[id];
+    return `<span class="goal"><span class="dot" style="background:${sp.fill};border-color:${sp.stroke};color:${sp.stroke}">${fmt(id)}</span><b>× ${n}</b></span>`; }).join('');
+  const rules = [];
+  if (stage.waves) rules.push(`<li class="t"><b>${stage.waves.length} waves</b>: each wave gives you a fresh jar and its own drops.</li>`);
+  if (stage.moves) rules.push(`<li class="t">You get <b>${stage.moves}</b> drops.</li>`);
+  if (stage.timeS) rules.push(`<li class="t">You have <b>${stage.timeS}s</b>, starting at your first drop.</li>`);
+  if (stage.fillLinePct) rules.push(`<li class="t">Keep everything <b>below the dashed fill line</b>.</li>`);
+  if ((stage.ban || []).some(p => p !== 'CO2+H2O')) rules.push(`<li class="t">Methane + oxygen won't burn in this stage.</li>`);
+  const card = document.getElementById('introCard');
+  card.innerHTML = `<div class="kicker">${stage.boss ? 'BOSS' : 'STAGE'} ${stage.id}</div><h2>${stage.name}</h2>
+    <p>Make:</p><div class="chips">${chips}</div>
+    <ul class="rules">${rules.join('')}${stage.ladder.map(l => `<li>${l}</li>`).join('')}</ul>
+    ${stage.tip ? `<p style="margin-top:10px;color:var(--dim);font-size:12px">💡 ${stage.tip}</p>` : ''}
+    ${livesFree(stage.id) ? '' : `<p style="margin:8px 0 0;font-size:13px">Lives ${heartsHtml()}${livesNextText() ? ` <small style="color:var(--dim)">· next in <span class="lifeTimer">${livesNextText()}</span></small>` : ''}</p>`}
+    ${livesCanPlay(stage.id) ? '<button class="btn" id="goBtn">Let\'s go!</button>' : `<p style="margin:8px 0;font-weight:700">Out of lives! Next life in <span class="lifeTimer">${livesNextText()}</span></p><button class="btn" id="goBtn" disabled style="opacity:.45">Refill (coming soon)</button>`}<button class="btn alt" id="backBtn2">Map</button>`;
+  document.getElementById('goBtn').onclick = () => { if (!livesCanPlay(stage.id)) return; document.getElementById('introOv').classList.remove('show'); gameOver = false; startMusic(); };
+  setInterval(() => document.querySelectorAll('.lifeTimer').forEach(e => e.textContent = livesNextText()), 1000);
+  document.getElementById('backBtn2').onclick = () => goMap(stage.id);
+}
+function leaveRun(go) {
+  const midRun = started && !gameOver && totalDrops > 0 && !livesFree(stage.id) && !lifeCharged;
+  if (!midRun) return go();
+  const ov = document.getElementById('confirmOv'), c = document.getElementById('confirmCard');
+  c.innerHTML = `<div class="kicker">LEAVE THE STAGE?</div><h2 style="margin:4px 0">It costs half a life</h2><p>${heartsHtml()} &nbsp;→&nbsp; ${heartsHtml(Math.max(0, livesGet() - 0.5))}</p>
+    <button class="btn" id="cfYes">Leave (−½ ♥)</button><button class="btn alt" id="cfNo">Keep playing</button>`;
+  ov.classList.add('show'); const t0 = Date.now();
+  document.getElementById('cfNo').onclick = () => { ov.classList.remove('show'); if (started) startedAt += Date.now() - t0; lastDropAt = Date.now(); };
+  document.getElementById('cfYes').onclick = () => { lifeCharged = true; livesAdd(-0.5); go(); };
+}
+document.getElementById('mapBtn').onclick = () => leaveRun(() => goMap(stage.id));
+document.getElementById('retryBtn').onclick = () => leaveRun(() => goPlay(stage.id));
+init();
+
+// test hooks (harmless in production)
+window.__adv = { stage, get wave() { return waveIdx; }, get state() { return { movesUsed, queuePos, elapsed, gameOver, nearMiss, maxLoose, blobs: [...blobRegistry.values()].map(e => ({ id: e.speciesId, x: Math.round(e.body.position.x), y: Math.round(e.body.position.y) })) }; },
+  start() { document.getElementById('goBtn').click(); }, dropAt(x) { const r = curSym() ? radiusFor(curSym()) : 30; dropX = Math.max(jarLeft + r + 3, Math.min(jarRight - r - 3, x)); lastDropAt = 0; commitDrop(); }, floorY, fillLineY };
+</script>
+</body>
+</html>

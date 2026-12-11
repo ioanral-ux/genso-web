@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>(function(){try{if(top===self&&matchMedia('(min-width:700px) and (min-height:560px)').matches){var p=location.pathname.split('/').pop()||'index.html';if(!/^[\w-]+\.html$/.test(p))p='index.html';location.replace('desktop.html?p='+encodeURIComponent(p));}}catch(e){}})();</script>
+<title>Genso Adventure</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0B3D66">
+<!-- Cloudflare Web Analytics --><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "1e2e9286688542009aa8636449204867"}'></script><!-- End Cloudflare Web Analytics -->
+<style>html,body{margin:0;height:100%;background:#2b6fa3;overflow:hidden}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style></head>
+<body><iframe id="f" allow="autoplay"></iframe>
+<script>
+/* Shell page: keeps ONE window alive so music and sound effects carry on between the map and the stages.
+   The map/stage pages find this shell through window.parent (see EMBED in them). */
+window.__GENSO_EMBED = true; window.__mem = {}; window.__HOME = 'index.html'; window.ASSETS = {};
+var f = document.getElementById('f'), first = true;
+function go(page, arg) {
+  var u = page === 'play' ? 'adventure-play.html?stage=' + arg : 'adventure-map.html' + (arg ? '?focus=' + arg : '');
+  if (first) { first = false; f.src = u; return; }
+  try { f.contentWindow.location.replace(u); } catch (e) { f.src = u; }
+}
+go('map');
+</script></body></html>

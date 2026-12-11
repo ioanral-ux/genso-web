@@ -2,6 +2,16 @@
 // id must be unique (the date works); tag is a short label such as "Web", "App" or "New".
 window.GENSO_UPDATES = [
   {
+    id: '2026-12-11', date: 'Dec 11, 2026', tag: 'New on web',
+    title: 'Genso Adventure',
+    items: [
+      'A new campaign mode: puzzle stages with set atoms, goals, timers and bosses.',
+      'Arc 1 (10 stages) is open. Arc 2 is coming soon.',
+      'Earn up to 3 stars per stage. You have 3 lives, and one comes back every 20 minutes.',
+      'Testing on the website first, the app will follow.'
+    ]
+  },
+  {
     id: '2026-12-03', date: 'Dec 3, 2026', tag: 'New on web',
     title: 'Formaldehyde joins the fray',
     items: [
