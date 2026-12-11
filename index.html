@@ -168,6 +168,9 @@
     box-shadow: 0 2px 8px rgba(0,0,0,0.18);
   }
 
+  /* the Adventure banner is docked just above the bottom bar (its height is set by a script below); Lab/Kawaii may expand over it */
+  .mode-card.adventure.docked{ position:fixed; left:0; right:0; margin:0 auto; bottom:var(--advb,16px); width:min(340px, calc(100vw - 24px)); z-index:-1; }
+
   /* phones: keep all three cards clear of the bottom bar */
   @media (max-height:860px){
     .tagline{ margin-bottom:8px; }
@@ -419,7 +422,7 @@
       </a>
     </div>
 
-    <a class="mode-card adventure" href="adventure.html">
+    <a class="mode-card adventure docked" href="adventure.html">
       <span class="adv-new">NEW</span>
       <div class="adv-in">
         <div class="adv-title">Genso Adventure</div>
@@ -443,20 +446,27 @@
     (function(){
       /* The background photo is fixed; its lab/kawaii change sits at ~53.5% of the photo's height (the photo is scaled to "cover").
          Run on load / resize only (never on hover), nudge the stack so the gap between the Lab and Kawaii cards sits on that line. */
-      var st = document.getElementById('stage'), lab = document.querySelector('.mode-card.lab'), kw = document.querySelector('.mode-card.kawaii'), adv = document.querySelector('.mode-card.adventure');
+      var st = document.getElementById('stage'), lab = document.querySelector('.mode-card.lab'), kw = document.querySelector('.mode-card.kawaii');
       function place(){
         try {
           if (!matchMedia('(max-width:640px)').matches) { st.style.paddingTop = ''; return; }
           st.style.paddingTop = '';
           var h = st.clientHeight, w = st.clientWidth, B = 0.535 * Math.max(h, w / (768 / 1256)) - 32;
-          var s = st.getBoundingClientRect(), a = lab.getBoundingClientRect(), b = kw.getBoundingClientRect(), v = adv.getBoundingClientRect();
+          var s = st.getBoundingClientRect(), a = lab.getBoundingClientRect(), b = kw.getBoundingClientRect();
           var delta = B - ((a.bottom + b.top) / 2 - s.top);
-          var bar = document.getElementById('getApp'); if (bar) delta = Math.min(delta, bar.getBoundingClientRect().top - 8 - v.bottom);
           if (delta > 0) st.style.paddingTop = Math.round((parseFloat(getComputedStyle(st).paddingTop) || 0) + delta) + 'px';
         } catch (e) {}
       }
-      place(); addEventListener('resize', place); addEventListener('load', place); setTimeout(place, 700);
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+      function dock(){   // keep the banner right above the bottom bar (the bar is added by web-shell.js and can wrap onto two rows)
+        try {
+          var bar = document.getElementById('getApp'), r = bar && bar.getBoundingClientRect();
+          var gap = r && r.height > 0 ? Math.round(innerHeight - r.top + 10) : 16;
+          document.documentElement.style.setProperty('--advb', gap + 'px');
+        } catch (e) {}
+      }
+      function all(){ dock(); place(); }
+      all(); addEventListener('resize', all); addEventListener('load', all); setTimeout(all, 300); setTimeout(all, 900);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(all);
     })();
     </script>
 
