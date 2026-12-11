@@ -174,9 +174,9 @@
     .mode-row{ gap:10px; }
     .mode-card.lab, .mode-card.kawaii{ padding:14px 20px 12px; }
     .mode-card .mode-icon{ font-size:28px; margin-bottom:4px; }
-    .mode-card.adventure{ margin-top:10px; min-height:108px; }
-    .mode-card.adventure .adv-in{ min-height:108px; padding:10px 12px 8px; }
-    .adv-title{ font-size:31px; }
+    .mode-card.adventure{ margin-top:10px; min-height:92px; }
+    .mode-card.adventure .adv-in{ min-height:92px; padding:8px 12px 6px; }
+    .adv-title{ font-size:29px; }
     .footnote{ display:none; }
   }
   @media (max-height:720px){
@@ -326,8 +326,8 @@
 
   @media (max-width:640px){
     .half{ width:100%; }
-    .half.kawaii{ clip-path: polygon(0 var(--split,50%), 100% var(--split,50%), 100% 100%, 0% 100%); }
-    .half.lab{ clip-path: polygon(0 0, 100% 0, 100% calc(var(--split,50%) + 2px), 0 calc(var(--split,50%) + 2px)); }
+    .half.kawaii{ clip-path: polygon(0 50%, 100% 50%, 100% 100%, 0% 100%); }
+    .half.lab{ clip-path: polygon(0 0, 100% 0, 100% 52%, 0 52%); }
     :root{ --safe-top: max(24px, env(safe-area-inset-top, 24px)); }
     #stage{ overflow-y:auto; align-items:flex-start; padding-top:calc(33px + var(--safe-top)); }
 
@@ -344,7 +344,7 @@
     .half.kawaii{ background: rgba(20,60,40,0.12); }
   }
 
-  /* phones: stack sits a little lower, and the lab/kawaii colour split follows the gap between those two cards */
+  /* phones: stack sits a little lower (a script then places the gap between Lab and Kawaii on the photo's colour change) */
   @media (max-width:640px) and (max-height:860px){ #stage{ padding-top:calc(46px + var(--safe-top)); } }
 
 </style>
@@ -441,24 +441,22 @@
     </script>
     <script>
     (function(){
-      var st = document.getElementById('stage'), lab = document.querySelector('.mode-card.lab'), kw = document.querySelector('.mode-card.kawaii');
+      /* The background photo is fixed; its lab/kawaii change sits at ~53.5% of the photo's height (the photo is scaled to "cover").
+         Run on load / resize only (never on hover), nudge the stack so the gap between the Lab and Kawaii cards sits on that line. */
+      var st = document.getElementById('stage'), lab = document.querySelector('.mode-card.lab'), kw = document.querySelector('.mode-card.kawaii'), adv = document.querySelector('.mode-card.adventure');
       function place(){
         try {
-          if (!matchMedia('(max-width:640px)').matches) { st.style.removeProperty('--split'); st.style.backgroundSize = ''; st.style.backgroundPosition = ''; return; }
-          var s = st.getBoundingClientRect(), a = lab.getBoundingClientRect(), b = kw.getBoundingClientRect();
-          var scr = (a.bottom + b.top) / 2 - s.top;                       // the gap between the cards, in screen px
-          st.style.setProperty('--split', Math.round(scr + st.scrollTop) + 'px');
-          // the background photo has its lab/kawaii change at ~53.5% of its height: scale/shift it so that change sits in that gap
-          var PH = 0.535, AR = 768 / 1256, h = st.clientHeight, w = st.clientWidth;
-          var H = Math.max(h, w / AR, scr / PH, (h - scr) / (1 - PH));
-          st.style.backgroundSize = 'auto ' + Math.round(H) + 'px';
-          st.style.backgroundPosition = 'center ' + Math.round(scr - PH * H) + 'px';
+          if (!matchMedia('(max-width:640px)').matches) { st.style.paddingTop = ''; return; }
+          st.style.paddingTop = '';
+          var h = st.clientHeight, w = st.clientWidth, B = 0.535 * Math.max(h, w / (768 / 1256)) - 32;
+          var s = st.getBoundingClientRect(), a = lab.getBoundingClientRect(), b = kw.getBoundingClientRect(), v = adv.getBoundingClientRect();
+          var delta = B - ((a.bottom + b.top) / 2 - s.top);
+          var bar = document.getElementById('getApp'); if (bar) delta = Math.min(delta, bar.getBoundingClientRect().top - 8 - v.bottom);
+          if (delta > 0) st.style.paddingTop = Math.round((parseFloat(getComputedStyle(st).paddingTop) || 0) + delta) + 'px';
         } catch (e) {}
       }
-      place(); addEventListener('resize', place); addEventListener('load', place);
+      place(); addEventListener('resize', place); addEventListener('load', place); setTimeout(place, 700);
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
-      if (window.ResizeObserver) { var ro = new ResizeObserver(place); ro.observe(lab); ro.observe(kw); }
-      st.addEventListener('scroll', place, { passive: true });
     })();
     </script>
 
